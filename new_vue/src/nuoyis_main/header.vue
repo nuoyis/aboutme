@@ -39,6 +39,12 @@ const drawerOpen = ref(false);
 </script>
 
 <style scoped>
+  .header::after {
+    content: "";
+    display: table;
+    clear: both;
+  }
+
   header{
     height: calc(8vh);
     width: calc(100vw);

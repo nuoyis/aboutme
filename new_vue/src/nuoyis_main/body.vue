@@ -94,17 +94,11 @@ const tab = (index) => {
 /* ========== Layout ========== */
 .nuoyis_body{
   height: 65vh;
-  padding-top: 17vh;
+  padding-top: 10vh;
   display: flex;
   gap: 1.25rem;
-}
-
-/* 大屏居中 + 限制宽度 */
-@media (min-width: 1200px) {
-  .nuoyis_body {
-    margin-left: 13vw;
-    margin-right: auto;
-  }
+  width: min(78vw, 940px);
+  margin: 0 auto;
 }
 
 /* ========== 左侧导航 ========== */
@@ -218,7 +212,6 @@ const tab = (index) => {
   .nuoyis_body {
     flex-direction: column;
     width: 92vw;
-    margin: 0 auto;
     padding-top: 2vh;
     gap: 10px;
   }
