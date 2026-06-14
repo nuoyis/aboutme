@@ -166,6 +166,7 @@ const tab = (index) => {
 }
 
 .nuoyis_body_right_text {
+  color: #2c3e50;
   line-height: 160%;
   letter-spacing: 1px;
   padding: 10px 14px;
