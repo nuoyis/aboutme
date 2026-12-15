@@ -1,40 +1,96 @@
 # aboutme
-一个关于个人介绍的主页
 
-# 展示站点
-[https://aboutme.nuoyis.net](https://aboutme.nuoyis.net)  
-https://nuoyis.cn
+诺依阁的个人介绍网站，展示站点：<https://aboutme.nuoyis.net> ｜ <https://nuoyis.cn>
 
-# 免责声明与使用条款
-在下载前应遵守以下规则，先下载的遵循当前下载md规则，后下载接受最新规则。  
-下载则代表你已经阅读并同意。对于二创修改内容，可同样获取署名权和相应著作权  
-1.开源不等同于免费，对于下载本设计网站程序保留设计署名权和著作权，对于反指本站整体相似而导致本开源库和站点下架，将追究相应法律责任  
-2.不得使用本设计网站程序用于灰产或除学习外其他方面，一经发现取消开源授权  
-3.本站没有义务为你更新，不要搭建就说本站做的东西差，本站差你可以选择不用  
-4.下载后不懂搭建的，麻烦你先百度，百度没有可以问我简单内容，深度内容可以付费解决
+仓库同时保留两套实现：`old_php/` 是可直接部署的 PHP 版，`new_vue/` 是 Vue 3 + Vite 重写版。两套版本的栏目与文案保持一致，可按服务器条件二选一部署。
 
-# 赞助个人和企业
-首先感谢[二蛋云](https://idc.yeyuing.cn/aff/PBGQAEYZ)和[雨云](https://www.rainyun.com/nuoyis_)对本站的赞助
+## 功能
 
-# 本站引用相应站点资源
-本站为了安全稳定且加速开发周期，将部分深度优化和适配本站而使用原作者代码的进行公示，如果你的部分代码作者名称未贡献出来，请发送邮件至wkkjonlykang@vip.qq.com进行添加
-下面是公示名单:
+- 个人介绍：站点资讯、个人简介、会的方向、建站历史、开源项目、合作企业
+- 访问统计：记录 IP、归属地、系统、浏览器、来源页面，并按 IP 做小时级限流
+- 站点维护开关与安装向导（数据库配置、建表、导入 IP 归属地库）
+- Markdown 内容渲染（PHP 版）与移动端抽屉导航（Vue 版）
+- 所有前端静态资源自托管，不依赖外部 CDN（Vue 版）
 
-# 开发与维护
+## 技术栈
 
-## PHP 数据库层
+| 部分 | 技术 |
+| --- | --- |
+| PHP 版 | PHP 8.3+、Medoo 2、PDO MySQL、Parsedown |
+| Vue 版 | Vue 3、Vite 5、vue-videobg |
+| 数据库 | MySQL 5.7+ / 8.x / MariaDB |
+| 运维 | GitHub Actions（同步 Medoo 上游） |
 
-- PHP 版的数据库连接与 CRUD 使用 [Medoo](https://github.com/catfan/Medoo)（MIT），副本在 `old_php/vendor/medoo/Medoo.php`，不再维护自写的 `yuDB` 类。
-- 版本、SHA-256 与同步时间见 `old_php/vendor/medoo/UPSTREAM.md`。
-- 上游由 `.github/workflows/sync-medoo.yml` 每周一 UTC 04:00 自动检查，有新版本时自动提交；也可以在 GitHub Actions 页面手动触发。
-- `old_php/vendor/.htaccess` 已禁止 Apache 直接访问该目录；如果使用 nginx，请自行加：
+## 项目结构
 
-  ```nginx
-  location ^~ /vendor/ {
-      deny all;
-  }
-  ```
+```text
+aboutme/
+├── old_php/                     PHP 版，部署时作为站点根目录
+│   ├── index.php                入口：define → 设置 → 模板
+│   ├── install/                 安装向导 + install.sql
+│   ├── nuoyis_about/            配置、函数、模板、Markdown 内容、Medoo 连接
+│   ├── login/                   登录页与旧后台页面
+│   ├── static/                  PHP 版 CSS / JS
+│   ├── vendor/medoo/            Medoo v2.6.1（由流水线同步，勿手改）
+│   └── xwipadress.sql           IP 归属地库（约 34MB）
+├── new_vue/                     Vue 3 版
+│   ├── src/
+│   │   ├── main.js              挂载 Vue，并按 BASE_URL 加载装饰脚本
+│   │   ├── App.vue
+│   │   ├── assets/main.css
+│   │   └── nuoyis_main/         header / body / footer 组件
+│   ├── public/static/           脚本、图片、视频、Live2D、图标字体
+│   └── vite.config.js
+├── .github/workflows/           sync-medoo.yml：每周同步 Medoo 上游
+├── AGENTS.md                    仓库级 AI 协作说明
+├── old_php/AGENTS.md            PHP 版 AI 协作说明
+└── new_vue/AGENTS.md            Vue 版 AI 协作说明
+```
 
-## 前端静态资源
+## 快速开始
 
-Vue 版所有脚本、图片、视频、Live2D 模型与图标字体都在 `new_vue/public/static/`，不再依赖外部 CDN，详见 `new_vue/README.md`。
+### Vue 版
+
+```bash
+cd new_vue
+npm install
+npm run dev       # 本地开发
+npm run build     # 产物在 new_vue/dist/
+```
+
+### PHP 版
+
+1. 要求 PHP 8.3+，启用 `pdo_mysql`、`mbstring`；准备一个 MySQL/MariaDB 数据库。
+2. 把 `old_php/` 作为站点根目录部署，确保 `nuoyis_about/` 与 `install/` 可写。
+3. 浏览器访问 `/install/`，按向导填写数据库并安装。安装会导入 `install.sql` 和 34MB 的 `xwipadress.sql`，需要几十秒。
+4. 安装完成后会生成 `nuoyis_about/config.php` 与 `install/install.lock`，两者都不进版本库。
+5. 如果使用旧版数据库升级，需要给 `yuip` / `yulogin-ip` 的 `id` 补自增，并导入 `xwipadress.sql`；嫌麻烦可直接全新安装（访客数据会被清空）。
+
+## 维护说明
+
+- **Medoo 上游同步**：`old_php/vendor/medoo/` 是 vendored 副本，由 `.github/workflows/sync-medoo.yml` 每周一 UTC 04:00 检查上游 release；有新版本时自动提交。也可以手动触发 workflow。版本与 SHA-256 记录在 `old_php/vendor/medoo/UPSTREAM.md`。
+- **静态资源**：Vue 版资源全部在 `new_vue/public/static/`，新增资源继续放这里；不要在模板里重新引入外部 CDN。
+- **AI 协作**：根目录与两个子项目各有一份 `AGENTS.md`，换 AI 助手时先读对应文件即可快速了解结构、命令和禁区。
+
+## 第三方资源
+
+感谢以下项目与作者：
+
+- [Medoo](https://github.com/catfan/Medoo)（MIT）：PHP 数据库层
+- [Vue 3](https://vuejs.org/) / [Vite](https://vitejs.dev/)：Vue 版框架与构建工具
+- [vue-videobg](https://github.com/renoguyon/vue-videobg)：背景视频组件
+- [Parsedown](https://github.com/erusev/parsedown) / [ParsedownToc](https://github.com/Rebilly/parsedown-toc)：Markdown 渲染
+- [Live2D Widget](https://github.com/stevenjoezhang/live2d-widget) 与 Pio 模型：看板娘
+- [Font Awesome](https://fontawesome.com/)（CC BY 4.0 / SIL OFL / MIT）：图标字体
+- [jQuery](https://jquery.com/)（MIT）：PHP/Vue 版装饰脚本依赖
+
+如果其中有你的代码但未署名，请发邮件到 <wkkjonlykang@vip.qq.com> 补充。
+
+## 免责声明与使用条款
+
+在下载前应遵守以下规则，先下载的遵循当前下载 md 规则，后下载接受最新规则。下载则代表你已经阅读并同意。对于二创修改内容，可同样获取署名权和相应著作权。
+
+1. 开源不等同于免费，对于下载本设计网站程序保留设计署名权和著作权；对于反指本站整体相似而导致本开源库和站点下架，将追究相应法律责任。
+2. 不得使用本设计网站程序用于灰产或除学习外其他方面，一经发现取消开源授权。
+3. 本站没有义务为你更新，不要搭建就说本站做的东西差，本站差你可以选择不用。
+4. 下载后不懂搭建的，麻烦你先百度，百度没有可以问我简单内容，深度内容可以付费解决。

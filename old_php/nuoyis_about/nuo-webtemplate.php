@@ -11,11 +11,9 @@ if(isset($_COOKIE["lovablewyhgettime"]) && $_COOKIE["lovablewyhagreement"] === "
 echo '<meta charset="utf-8">';
 $experence = file_get_contents(dirname(__FILE__).'/nuoyis-web-md/experence.md');
 $jianzhanlist = file_get_contents(dirname(__FILE__).'/nuoyis-web-md/jianzhanlist.md');
-$zanzhu = file_get_contents(dirname(__FILE__).'/nuoyis-web-md/zanzhu.md');
 $Parsedown = new \ParsedownToC();
 $experence = $Parsedown->body($experence);
 $jianzhanlist = $Parsedown->body($jianzhanlist);
-$zanzhu = $Parsedown->body($zanzhu);
 echo <<<HTML
 <!DOCTYPE html>
         <!-- this is OK(code 200) -->
@@ -106,7 +104,7 @@ echo <<<HTML
             <li obj="experence">个人简介</li>
 			<li obj="skill">会的方向</li>
 			<li obj="jianzhanlist">建站历史</li>
-			<li obj="zanzhu">赞助站长</li>
+			<li obj="project">开源项目</li>
 			<li obj="friend">合作企业</li>
 		</ul>
 	</div>
@@ -134,7 +132,19 @@ echo <<<HTML
              主要以C，PHP，HTML，Java四科语言为主</br>JavaScript,python方面有资源有梦想时学为辅</br>MYSQL，microsoft database等数据库软件为强制学内容，必定要进修</br>剩下啥汇编语言先放着，有时间就开始搞
 		</div>
 		<div class="jianzhanlist">{$jianzhanlist}</div>
-		<div class="zanzhu">{$zanzhu}</div>
+		<div class="project">
+			<h4>关于项目</h4>
+			<p>aboutme 是诺依阁的个人介绍网站，仓库同时保留 PHP 与 Vue 3 两套实现，内容与导航保持一致。</p>
+			<h4>技术栈</h4>
+			<p>PHP 8.3 + Medoo（PHP 版）｜Vue 3 + Vite（Vue 版）｜MySQL / MariaDB</p>
+			<h4>项目结构</h4>
+			<ul>
+				<li><code>old_php/</code>：PHP 版站点、安装器与数据库脚本</li>
+				<li><code>new_vue/</code>：Vue 3 版站点，静态资源全部自托管</li>
+				<li><code>.github/workflows/</code>：Medoo 上游同步流水线</li>
+			</ul>
+			<p>仓库地址：<a href="https://github.com/nuoyis/aboutme" target="_blank" rel="noopener">github.com/nuoyis/aboutme</a></p>
+		</div>
 			<div class="friend">
 		 <div class="links">
 			<ul class="link-items fontSmooth">

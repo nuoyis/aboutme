@@ -21,8 +21,8 @@
     <!-- 右侧内容区 -->
     <div class="nuoyis_body_right">
       <div class="nuoyis_body_right_text" v-show="number === 0">
-        <span>正在用Vue重新装修中,请耐心等待后端重构<br></span>
-        <span>欢迎访问诺依阁的个人介绍，点击左边蓝框的文字即可切换内容</span>
+        <span>欢迎访问诺依阁的个人介绍。<br>
+本站同时保留 PHP 与 Vue 3 两套实现，左侧可以切换栏目；「开源项目」里可以看到项目结构和技术栈。</span>
       </div>
       <div class="nuoyis_body_right_text" v-show="number === 1">
         <span>计算机涵盖了很多方面，也养活了很多人。你目前看到的站长，正在努力地攻破未知的堡垒，冲破学习困难壁。二次元的计算机运用广泛，运用好就是非常好看的页面，运行不好就是一段悲伤的故事。说实在话，向二次元发展的目的是好看，再是热量也比较高，适合于各种宅男。<br>
@@ -53,16 +53,18 @@
 2023年四月四日,本站逐渐将编写网页的方法替换为makedown文档<br>
 ----------旅行的脚步很长,我将去向计算机专业的何处,都会留下痕迹----------</span>
       </div>
-      <div  class="nuoyis_body_right_text" v-show="number === 4">
-        <span><h4 id="推荐内容">推荐内容</h4>
-<p>网站运行资金都是从饭钱内慢慢省下来交出来的。站长一生有些贫凡。在此为需要购买服务器的朋友顺便提供帮助</p>
-<h4 id="赞助站点">赞助站点</h4>
-<h2 id="微信支付">微信支付</h2>
-<img :data-src="wechatQr" :src="wechatQr" height="750" width="500">
-<h2 id="支付宝支付">支付宝支付</h2>
-<img :data-src="alipayQr" :src="alipayQr" height="750" width="500">
-<h2 id="银行汇款">银行汇款</h2>
-<p>卡号:6236 6828 7000 2664 733</p></span>
+      <div class="nuoyis_body_right_text" v-show="number === 4">
+        <span><h4 id="关于项目">关于项目</h4>
+<p>aboutme 是诺依阁的个人介绍网站，仓库同时保留 PHP 与 Vue 3 两套实现，内容与导航保持一致。</p>
+<h4 id="技术栈">技术栈</h4>
+<p>PHP 8.3 + Medoo（PHP 版）｜Vue 3 + Vite（Vue 版）｜MySQL / MariaDB</p>
+<h4 id="项目结构">项目结构</h4>
+<ul>
+<li><code>old_php/</code>：PHP 版站点、安装器与数据库脚本</li>
+<li><code>new_vue/</code>：Vue 3 版站点，静态资源全部自托管</li>
+<li><code>.github/workflows/</code>：Medoo 上游同步流水线</li>
+</ul>
+<p>仓库地址：<a href="https://github.com/nuoyis/aboutme" target="_blank" rel="noopener">github.com/nuoyis/aboutme</a></p></span>
       </div>
       <div  class="nuoyis_body_right_text" v-show="number === 5">
         <span>敬请期待</span>
@@ -78,8 +80,6 @@ import VideoBg from 'vue-videobg';
 const base = import.meta.env.BASE_URL;
 const videoSrc = `${base}static/video/background.mp4`;
 const poster = `${base}static/images/bg.jpg`;
-const wechatQr = `${base}static/images/wechat.png`;
-const alipayQr = `${base}static/images/alipay.jpg`;
 
 const number = ref(0);
 const dataList = [
@@ -87,7 +87,7 @@ const dataList = [
   { option: '个人简介' },
   { option: '会的方向' },
   { option: '建站历史' },
-  { option: '赞助站长' },
+  { option: '开源项目' },
   { option: '合作企业' },
 ];
 

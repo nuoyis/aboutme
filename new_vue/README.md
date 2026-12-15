@@ -10,7 +10,7 @@ This template should help get you started developing with Vue 3 in Vite.
 public/static/
 ├── js/            jquery.min.js、fish.js、hua.js
 ├── video/         background.mp4（背景视频）
-├── images/        头像、图标、赞赏码、备案图标、视频封面 bg.jpg
+├── images/        头像、图标、备案图标、视频封面 bg.jpg
 ├── live2d/        看板娘脚本、样式、字体图标以及 Pio 模型
 └── fontawesome/   waifu.css 用到的图标字体
 ```
