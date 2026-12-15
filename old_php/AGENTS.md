@@ -37,8 +37,7 @@ old_php/
 ├── index.php                    入口
 ├── install/
 │   ├── index.php                安装向导 do=0..6
-│   ├── install.sql              建表脚本（唯一结构来源）
-│   └── includes/                旧安装框架代码（当前主流程不依赖）
+│   └── install.sql              建表脚本（唯一结构来源）
 ├── nuoyis_about/
 │   ├── define.php               配置/连接/全局初始化
 │   ├── function.php             IP、UA、错误处理
@@ -112,6 +111,7 @@ $stmt = $db->query(
 3. 必须拼原生 WHERE 时才用 `$db->quote()`，且只用于字符串值。
 4. `vendor/medoo/Medoo.php` 由 `.github/workflows/sync-medoo.yml` 同步，**不要手改**；升级看 `vendor/medoo/UPSTREAM.md` / `VERSION`。
 5. `Medoo` 连接参数在 `define.php`；安装器里在 `nuo_medoo()`，两边改配置时保持一致。
+6. 首页、登录、后台、安装器所有入口都通过 Medoo；不要在任何地方 new PDO / mysqli / mysql_*。
 
 ## 内容、栏目与后台
 

@@ -47,7 +47,7 @@ cat old_php/vendor/medoo/VERSION
 ## 硬性约定
 
 1. **不要手改 `old_php/vendor/medoo/Medoo.php`**。它由 `.github/workflows/sync-medoo.yml` 从 `catfan/Medoo` 自动同步；需要新版本时触发 workflow，而不是本地改文件。
-2. **PHP 数据库只用 Medoo**。不要再新增自写连接类、`mysql_*`、手拼 SQL。查询用 `select/get/count/insert/update/delete` 或带参数的 `query()`。
+2. **PHP 数据库只用 Medoo**。首页、登录、后台、安装器都不例外；不要再新增自写连接类、`mysql_*`、手拼 SQL。查询用 `select/get/count/insert/update/delete` 或带参数的 `query()`。
 3. **Vue 静态资源全部自托管**。放在 `new_vue/public/static/`，用 `${base}static/...`（`base = import.meta.env.BASE_URL`）引用；不要重新引入外部 CDN、dns-prefetch 或第三方脚本地址。
 4. **不提交生成文件**：`old_php/nuoyis_about/config.php`、`old_php/install/install.lock`、`new_vue/node_modules/`、`new_vue/dist/` 都不进版本库。
 5. **PHP 8.3+ 兼容**：禁止 `mysql_*`、`${var}` 字符串插值、`$str{0}` 花括号取址等已移除语法；路径用 `__DIR__`，不要依赖启动目录。
@@ -73,4 +73,4 @@ cat old_php/vendor/medoo/VERSION
 - `vendor/` 在站点根目录下：Apache 已用 `.htaccess` 拒绝访问；nginx 部署需自行加 `location ^~ /vendor/ { deny all; }`。
 - GitHub 对长期无提交的仓库会自动停用定时 workflow，需要时到 Actions 页面重新启用。
 - 本机如果用 `gh` 的 OAuth token 通过 HTTPS 推送 workflow 文件，会因缺少 `workflow` scope 被拒；改用 SSH，或先 `gh auth refresh -h github.com -s workflow`。
-- `/admin/` 首次访问会要求设置密码（数据库里还是安装默认哈希时）；部署后应立即完成，否则任何访问者都可能抢先设置。
+- 新安装会在 `do=5` 写入后台账号密码；只有旧库仍是安装默认哈希且没有 `yudb.user` 时，`/admin/` 才会要求补设。

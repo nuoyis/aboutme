@@ -83,6 +83,7 @@ npm run build     # 产物在 new_vue/dist/
 ## 维护说明
 
 - **Medoo 上游同步**：`old_php/vendor/medoo/` 是 vendored 副本，由 `.github/workflows/sync-medoo.yml` 每周一 UTC 04:00 检查上游 release；有新版本时自动提交。也可以手动触发 workflow。版本与 SHA-256 记录在 `old_php/vendor/medoo/UPSTREAM.md`。
+- **数据库访问**：PHP 版首页、登录、后台、安装器全部通过 Medoo（`$db` / `nuo_medoo()`）；旧的 `install/includes` DB 类和自写 `yuDB` 都已删除。
 - **静态资源**：Vue 版资源全部在 `new_vue/public/static/`，新增资源继续放这里；不要在模板里重新引入外部 CDN。
 - **内容管理**：PHP 版的栏目顺序、标题、显示状态与右侧 Markdown 内容在 `old_php/nuoyis_about/nuoyis-web-md/`（`sections.json` + 各 `.md` 文件），可全部通过 `/admin/` 维护；Vue 版仍是组件内静态内容，需要同步时手动改。
 - **AI 协作**：根目录与两个子项目各有一份 `AGENTS.md`，换 AI 助手时先读对应文件即可快速了解结构、命令和禁区。
