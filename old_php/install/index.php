@@ -527,7 +527,7 @@ code { background: #f1f5f9; border-radius: 5px; padding: 1px 5px; font-size: 13p
             ?>
 
         <?php elseif ($do === '5' || $do === '6'): ?>
-            <h2>安装完成</h2>
+            <h2>设置后台账号并完成安装</h2>
             <?php
             $ready = false;
             $lockError = '';
@@ -550,19 +550,79 @@ code { background: #f1f5f9; border-radius: 5px; padding: 1px 5px; font-size: 13p
                 echo '<div class="alert alert-error">' . h($lockError) . '</div>';
                 echo '<div class="actions"><a class="btn btn-primary" href="?do=4">去创建数据表</a></div>';
             } else {
-                $lockOk = @file_put_contents($lockFile, '安装锁') !== false;
-                if (!$lockOk) {
-                    echo '<div class="alert alert-warning">install.lock 写入失败，请手动在 install/ 目录新建 install.lock 文件。</div>';
-                } else {
-                    echo '<div class="alert alert-success">install/install.lock 已写入，安装完成。</div>';
+                $adminUser = 'admin';
+                $adminError = '';
+                $finished = false;
+
+                if ($isPost && ($_POST['action'] ?? '') === 'admin') {
+                    $adminUser = trim((string)($_POST['admin_user'] ?? ''));
+                    $adminPwd = (string)($_POST['admin_pwd'] ?? '');
+                    $adminConfirm = (string)($_POST['admin_pwd_confirm'] ?? '');
+                    if (!preg_match('/^[A-Za-z0-9_.-]{1,32}$/', $adminUser)) {
+                        $adminError = '后台用户名只能使用字母、数字、点、下划线、短横线，长度 1-32。';
+                    } elseif (strlen($adminPwd) < 8) {
+                        $adminError = '后台密码至少 8 位。';
+                    } elseif (!hash_equals($adminPwd, $adminConfirm)) {
+                        $adminError = '两次输入的后台密码不一致。';
+                    } else {
+                        try {
+                            $lockDb->update('yudb', [
+                                'user'     => $adminUser,
+                                'password' => password_hash($adminPwd, PASSWORD_DEFAULT),
+                            ], ['id' => 1]);
+                            $finished = true;
+                        } catch (Throwable $e) {
+                            $adminError = '写入后台账号失败：' . $e->getMessage();
+                        }
+                    }
                 }
-                ?>
-                <p>建议安装完成后删除或重命名 <code>install/</code> 目录，避免被重复访问。</p>
-                <div class="actions">
-                    <a class="btn btn-ghost" href="../login/">登录页</a>
-                    <a class="btn btn-primary" href="../">进入首页</a>
-                </div>
-                <?php
+
+                if ($finished) {
+                    $lockOk = @file_put_contents($lockFile, '安装锁') !== false;
+                    if (!$lockOk) {
+                        echo '<div class="alert alert-warning">后台账号已设置，但 install.lock 写入失败，请手动在 install/ 目录新建 install.lock 文件。</div>';
+                    } else {
+                        echo '<div class="alert alert-success">后台账号「' . h($adminUser) . '」已设置，install/install.lock 已写入，安装完成。</div>';
+                    }
+                    ?>
+                    <p>现在可以登录后台管理访问数据与栏目内容。</p>
+                    <div class="actions">
+                        <a class="btn btn-ghost" href="../">进入首页</a>
+                        <a class="btn btn-primary" href="../admin/">进入后台</a>
+                    </div>
+                    <p class="hint">建议删除或重命名 <code>install/</code> 目录，避免被再次访问。</p>
+                    <?php
+                } else {
+                    if ($adminError !== '') {
+                        echo '<div class="alert alert-error">' . h($adminError) . '</div>';
+                    }
+                    ?>
+                    <div class="alert alert-warning">
+                        安装最后一步必须设置后台账号和密码；不完成这一步不会写入 <code>install.lock</code>，站点仍处于未安装状态。
+                    </div>
+                    <form method="post" action="?do=<?= h($do) ?>" class="form">
+                        <div class="grid">
+                            <label class="field">
+                                <span>后台用户名</span>
+                                <input type="text" name="admin_user" value="<?= h($adminUser) ?>" pattern="[A-Za-z0-9_.-]{1,32}" required>
+                            </label>
+                            <label class="field">
+                                <span>后台密码（至少 8 位）</span>
+                                <input type="password" name="admin_pwd" autocomplete="new-password" required>
+                            </label>
+                            <label class="field field-wide">
+                                <span>确认后台密码</span>
+                                <input type="password" name="admin_pwd_confirm" autocomplete="new-password" required>
+                            </label>
+                        </div>
+                        <input type="hidden" name="action" value="admin">
+                        <div class="actions">
+                            <a class="btn btn-ghost" href="?do=4">上一步</a>
+                            <button class="btn btn-primary" type="submit">保存账号并完成安装</button>
+                        </div>
+                    </form>
+                    <?php
+                }
             }
             ?>
 

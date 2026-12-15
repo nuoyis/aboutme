@@ -39,13 +39,20 @@ function admin_is_default_password(): bool
     return hash_equals(ABOUTME_DEFAULT_PASSWORD_HASH, (string)($user['password'] ?? ''));
 }
 
-function admin_verify_password(string $password): bool
+function admin_verify_credentials(string $username, string $password): bool
 {
     $user = admin_user();
     $hash = (string)($user['password'] ?? '');
     if ($hash === '') {
         return false;
     }
+
+    $storedUser = (string)($user['user'] ?? '');
+    // 老版本 yudb.user 为空时只校验密码；新安装会设置用户名。
+    if ($storedUser !== '' && !hash_equals($storedUser, $username)) {
+        return false;
+    }
+
     if (password_verify($password, $hash)) {
         return true;
     }
@@ -57,15 +64,30 @@ function admin_verify_password(string $password): bool
     return false;
 }
 
-function admin_update_password(string $password): bool
+function admin_verify_password(string $password): bool
+{
+    $user = admin_user();
+    return admin_verify_credentials((string)($user['user'] ?? ''), $password);
+}
+
+function admin_update_account(string $username, string $password): bool
 {
     global $db;
     try {
-        $db->update('yudb', ['password' => password_hash($password, PASSWORD_DEFAULT)], ['id' => 1]);
+        $db->update('yudb', [
+            'user'     => $username,
+            'password' => password_hash($password, PASSWORD_DEFAULT),
+        ], ['id' => 1]);
         return true;
     } catch (Throwable $e) {
         return false;
     }
+}
+
+function admin_update_password(string $password): bool
+{
+    $user = admin_user();
+    return admin_update_account((string)($user['user'] ?? ''), $password);
 }
 
 function admin_login_user(): void

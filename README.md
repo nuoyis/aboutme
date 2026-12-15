@@ -29,7 +29,7 @@ aboutme/
 │   ├── index.php                入口：define → 设置 → 模板
 │   ├── install/                 安装向导 + install.sql
 │   ├── nuoyis_about/            配置、函数、模板、Markdown 内容、Medoo 连接
-│   ├── login/                   登录页与旧后台页面
+│   ├── login/                   登录入口（未安装时同样被拦截）
 │   ├── admin/                   后台：访问统计、栏目与 Markdown 内容管理
 │   ├── static/                  PHP 版 CSS / JS
 │   ├── vendor/medoo/            Medoo v2.6.1（由流水线同步，勿手改）
@@ -64,18 +64,20 @@ npm run build     # 产物在 new_vue/dist/
 1. 要求 PHP 8.3+，启用 `pdo_mysql`、`mbstring`；准备一个 MySQL/MariaDB 数据库。
 2. 把 `old_php/` 作为站点根目录部署，确保 `nuoyis_about/`、`nuoyis_about/nuoyis-web-md/`、`install/` 可写。
 3. 浏览器访问 `/install/`，按向导填写数据库并安装。安装会导入 `install.sql` 和 34MB 的 `xwipadress.sql`，需要几十秒。
-4. 安装完成后会生成 `nuoyis_about/config.php` 与 `install/install.lock`，两者都不进版本库。
-5. 访问 `/admin/`，首次会要求设置后台密码；之后用该密码查看访问数据和管理栏目内容。
-6. 如果使用旧版数据库升级，需要给 `yuip` / `yulogin-ip` 的 `id` 补自增，并导入 `xwipadress.sql`；嫌麻烦可直接全新安装（访客数据会被清空）。
+4. 安装最后一步必须设置后台用户名与密码；不设置就不会写入 `install.lock`，首页、登录页、后台都会保持「未安装」状态。
+5. 安装完成后会生成 `nuoyis_about/config.php` 与 `install/install.lock`，两者都不进版本库。
+6. 访问 `/admin/`，用刚才设置的后台账号登录，查看访问数据和管理栏目内容。
+7. 如果使用旧版数据库升级，需要给 `yuip` / `yulogin-ip` 的 `id` 补自增，并导入 `xwipadress.sql`；嫌麻烦可直接全新安装（访客数据会被清空）。
 
 ## 后台管理
 
-- 地址：`/admin/`（仅 PHP 版）。
+- 地址：`/admin/`（仅 PHP 版），用户名和密码在 **安装最后一步** 设置。
 - 功能：访问统计（总访问、独立 IP、今日/7 日/30 日、24 小时分布、最近访问、热门页面）、栏目与右侧 Markdown 内容管理、修改密码。
 - 栏目配置在 `old_php/nuoyis_about/nuoyis-web-md/sections.json`；每个栏目对应同目录下的 `.md` 文件，后台保存后前台立即生效。
-- 首次访问时如果数据库密码仍是安装默认值，会强制设置新的后台密码；密码使用 bcrypt 保存，兼容旧版 md5 并在登录成功后自动升级。
+- 密码使用 bcrypt 保存；旧版 md5 密码在登录成功后自动升级。
+- 旧数据库如果仍是安装默认哈希，首次访问 `/admin/` 会要求补设后台账号；新安装不会出现这一步，因为安装器已经写入。
 - 后台只影响 PHP 版；Vue 版栏目和文案在 `new_vue/src/nuoyis_main/body.vue`，需要保持一致时两边一起改。
-- 部署后请立即设置后台密码，并建议删除或重命名 `install/` 目录。
+- 部署后建议删除或重命名 `install/` 目录。
 - Apache 的 `.htaccess` 已禁止直接访问 `config.php`、`*.sql`、`vendor/`；nginx 需自行加 `location ~* \.(sql|lock)$ { deny all; }`、`location = /nuoyis_about/config.php { deny all; }`、`location ^~ /vendor/ { deny all; }`。
 
 ## 维护说明

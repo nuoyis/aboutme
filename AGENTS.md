@@ -12,7 +12,7 @@
 - `old_php/`：PHP 8.3 + Medoo 2 + MySQL/MariaDB，自带安装器与 `/admin/` 后台，可直接部署
 - `new_vue/`：Vue 3 + Vite 重写版，所有静态资源自托管
 
-PHP 版后台提供访问统计、栏目与右侧 Markdown 内容管理；栏目配置在 `old_php/nuoyis_about/nuoyis-web-md/sections.json`，每个栏目对应同目录的 `.md` 文件。后台只影响 PHP 版，Vue 版内容在组件里写死。
+PHP 版后台提供访问统计、栏目与右侧 Markdown 内容管理；后台账号密码在安装最后一步（`do=5`）设置，写入 `yudb.user/password`。栏目配置在 `old_php/nuoyis_about/nuoyis-web-md/sections.json`，每个栏目对应同目录的 `.md` 文件。后台只影响 PHP 版，Vue 版内容在组件里写死。
 
 两套版本不是同一个应用的编译产物，而是各自独立的实现。改文案/栏目时默认两边都要改。
 
@@ -54,6 +54,7 @@ cat old_php/vendor/medoo/VERSION
 6. **栏目/文案两边同步**：Vue 改 `new_vue/src/nuoyis_main/body.vue` 的 `dataList` 与对应 `v-show`；PHP 优先用 `/admin/` 改 `nuoyis-web-md/sections.json` 和 Markdown 文件，不要手改模板里的导航/内容块。
 7. **敏感内容**：仓库不保留赞助/收款信息；不要重新加入赞赏码、银行卡号、赞助商链接。
 8. **后台与内容**：后台只改 PHP 版的 `sections.json` 与 Markdown 文件；栏目文件必须匹配 `^[a-zA-Z0-9_-]+\.md$`，写入前校验权限。不要把后台会话、密码哈希、CSRF 令牌写进日志或仓库。
+9. **未安装拦截**：`nuoyis_about/define.php` 依赖 `install/install.lock` 与 `config.php`；未完成安装时首页、`/login/`、`/admin/` 都应被拦截，只允许访问 `/install/`。不要为静态页面绕过这道检查。
 
 ## 验证清单
 
@@ -61,7 +62,8 @@ cat old_php/vendor/medoo/VERSION
 
 - Vue：`npm run build` 通过；`npm run preview` 打开页面，确认视频、鱼群、樱花、Live2D 正常，Network 里没有外部静态资源请求。
 - PHP：全量 `php -l` 通过；能跑起环境时走一遍安装（`/install/` 的 `do=3 → do=4 → do=5`），首页 200，`yuip` 有访客记录，IP 归属地正常。
-- 后台：`/admin/` 首次设置密码 → 登录 → 概览有统计 → 新增/编辑/删除栏目 → 前台导航与 Markdown 内容立即变化。
+- 后台：安装 `do=5` 设置后台账号密码并写锁；登录 → 概览有统计 → 新增/编辑/删除栏目 → 前台导航与 Markdown 内容立即变化。
+- 安装门禁：未完成 `do=5` 时访问 `/`、`/login/`、`/admin/` 都应被 define.php 拦截，只允许 `/install/`。
 - 改了 workflow：用 `workflow_dispatch` 手动触发一次，确认 `php -l` 全量检查通过、无变化时跳过提交。
 
 ## 已知坑

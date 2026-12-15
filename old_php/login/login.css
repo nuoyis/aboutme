@@ -2,7 +2,7 @@ body
 {
     margin: 0;
     padding: 0;
-    background: url(https://api.xuvce.com/xwapi/acg?yasuo=1);
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #020617 100%);
     background-position: 50%;
     background-size: cover;
     background-repeat: no-repeat;

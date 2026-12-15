@@ -16,17 +16,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!admin_is_default_password()) {
             $error = '密码已经被设置过，请直接登录。';
         } else {
+            $username = trim((string)($_POST['username'] ?? 'admin'));
             $password = (string)($_POST['password'] ?? '');
             $confirm  = (string)($_POST['password_confirm'] ?? '');
-            if (strlen($password) < 8) {
+            if (!preg_match('/^[A-Za-z0-9_.-]{1,32}$/', $username)) {
+                $error = '后台用户名只能使用字母、数字、点、下划线、短横线，长度 1-32。';
+            } elseif (strlen($password) < 8) {
                 $error = '后台密码至少 8 位。';
             } elseif (!hash_equals($password, $confirm)) {
                 $error = '两次输入的密码不一致。';
-            } elseif (!admin_update_password($password)) {
+            } elseif (!admin_update_account($username, $password)) {
                 $error = '密码保存失败，请检查数据库是否可写。';
             } else {
                 admin_login_user();
-                admin_flash('后台密码已设置，欢迎回来。', 'success');
+                admin_flash('后台账号「' . $username . '」已设置，欢迎回来。', 'success');
                 admin_redirect('index.php');
             }
         }
@@ -36,8 +39,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($wait > 0) {
             $error = '尝试次数过多，请 ' . $wait . ' 秒后再试。';
         } else {
+            $username = trim((string)($_POST['username'] ?? ''));
             $password = (string)($_POST['password'] ?? '');
-            if (admin_verify_password($password)) {
+            if (admin_verify_credentials($username, $password)) {
                 unset($_SESSION['aboutme_login_fails']);
                 admin_login_user();
                 admin_redirect('index.php');
@@ -84,8 +88,8 @@ button:hover { background: #1d4ed8; }
 </head>
 <body>
 <div class="card">
-    <h1><?= $setupMode ? '首次设置后台密码' : '登录后台' ?></h1>
-    <p class="sub"><?= $setupMode ? '检测到默认密码，请先设置一个新的后台密码。' : '输入后台密码后管理访问数据与栏目内容。' ?></p>
+    <h1><?= $setupMode ? '首次设置后台账号' : '登录后台' ?></h1>
+    <p class="sub"><?= $setupMode ? '检测到默认密码，请先设置后台用户名与密码。' : '输入后台账号密码后管理访问数据与栏目内容。' ?></p>
 
     <?php if ($error !== ''): ?>
         <div class="alert"><?= admin_h($error) ?></div>
@@ -96,18 +100,22 @@ button:hover { background: #1d4ed8; }
         <form method="post">
             <?= admin_csrf_field() ?>
             <input type="hidden" name="action" value="setup">
+            <label for="username">后台用户名</label>
+            <input id="username" type="text" name="username" value="admin" pattern="[A-Za-z0-9_.-]{1,32}" required>
             <label for="password">新密码（至少 8 位）</label>
             <input id="password" type="password" name="password" autocomplete="new-password" required>
             <label for="password_confirm">确认新密码</label>
             <input id="password_confirm" type="password" name="password_confirm" autocomplete="new-password" required>
-            <button type="submit">设置密码并登录</button>
+            <button type="submit">设置账号并登录</button>
         </form>
     <?php else: ?>
         <form method="post">
             <?= admin_csrf_field() ?>
             <input type="hidden" name="action" value="login">
+            <label for="username">后台用户名</label>
+            <input id="username" type="text" name="username" value="admin" autocomplete="username" required autofocus>
             <label for="password">后台密码</label>
-            <input id="password" type="password" name="password" autocomplete="current-password" required autofocus>
+            <input id="password" type="password" name="password" autocomplete="current-password" required>
             <button type="submit">登录</button>
         </form>
     <?php endif; ?>

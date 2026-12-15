@@ -45,10 +45,9 @@ old_php/
 │   ├── nuo-settings.php         限流、访客、维护开关
 │   ├── nuo-webtemplate.php      页面模板
 │   ├── nuo-weihu.php            维护页
-│   ├── nuoyis-web-md/           Markdown 内容
-│   ├── Parsedown*.php           Markdown 渲染
-│   └── old/                     历史备份代码，勿在新流程引用
-├── login/                       登录页 + 旧后台页面
+│   ├── nuoyis-web-md/           Markdown 内容与 sections.json
+│   └── Parsedown*.php           Markdown 渲染
+├── login/                       登录入口（index.php 跳 login.php，未安装被拦截）
 ├── admin/                       后台：数据概览、栏目/Markdown 内容、改密码
 ├── static/                      PHP 版 CSS/JS
 ├── vendor/medoo/                Medoo v2.6.1（自动同步）
@@ -67,14 +66,15 @@ old_php/
 | 2 | 数据库表单 |
 | 3 | 保存 `nuoyis_about/config.php`（含端口）、测试连接、检测是否已安装 |
 | 4 | 流式导入 `install.sql` + `../xwipadress.sql`，建表并导入 IP 库 |
-| 5 / 6 | 确认 `yuip`/`zdclose` 表存在后写 `install/install.lock`，完成 |
+| 5 / 6 | 检查 `yuip`/`zdclose` 表，设置后台用户名与密码（bcrypt），写 `install/install.lock`，完成 |
 
 关键点：
 
 - 连接/建表检测用 `nuo_medoo()`、`nuo_table_exists()`、`nuo_db_error()`。
 - 安装器 UI 是自包含的（内联 CSS，不依赖 Bootstrap/CDN）；`nuo_db_error()` 会从 Medoo 包装后的异常消息里解析 `[1045]` 这类数字错误码。
 - `config.php` 用 `var_export()` 生成，避免密码中的引号破坏 PHP 语法。
-- `do=5/6` 只有确认 `yuip` 与 `zdclose` 存在时才写安装锁，不能跳过建表直接完成。
+- `do=5/6` 只有确认 `yuip` 与 `zdclose` 存在后才允许设置后台账号并写锁；后台账号写入 `yudb.user` / `yudb.password`，密码用 bcrypt。
+- 未完成 `do=5`（没有 `install.lock`）时，`define.php` 会拦截首页、`/login/`、`/admin/`，只放行 `/install/`。
 - `do=4` 按行读取 SQL，语句以行尾 `;` 结束，避免把 34MB 文件一次性读进内存。
 - 安装器所有路径都用 `__DIR__`，不要改回 `../` 相对路径。
 - `config.php` 与 `install.lock` 由安装器生成，均被 `.gitignore` 忽略。
@@ -121,9 +121,9 @@ $stmt = $db->query(
   ```
   前台按 `sort` 生成左侧导航，`file` 指向同目录的 Markdown 文件；`system:true` 的栏目（`webconfig`）会先显示 IP/浏览器信息再渲染 Markdown。
 - 平时不要手改导航模板；优先用 `/admin/` 增删栏目、排序、隐藏、编辑 Markdown。
-- 后台地址 `/admin/`，登录密码在数据库 `yudb.password`：
-  - 首次使用（仍是安装默认哈希）访问 `/admin/` 会要求设置新密码；
-  - 支持 bcrypt，也兼容旧 md5，登录成功后自动升级为 bcrypt；
+- 后台地址 `/admin/`，账号密码由安装最后一步写入 `yudb.user` / `yudb.password`：
+  - 登录需要用户名 + 密码；密码支持 bcrypt，也兼容旧 md5，登录成功后自动升级为 bcrypt；
+  - 旧库如果仍是安装默认哈希、且没有 `yudb.user`，首次访问 `/admin/` 会要求补设账号，避免默认密码可用；
   - 会话登录 + CSRF，`login/login.php` 与后台共用校验。
 - 后台页面：`index.php`（访问统计）、`sections.php`（列表/排序/显隐/删除）、`edit.php`（Markdown 编辑与预览）、`save.php`、`password.php`、`login.php`、`logout.php`；公共逻辑在 `_core.php`。
 - 栏目标识与文件名必须匹配 `^[a-zA-Z0-9_-]+\.md$`；写入前检查 `nuoyis-web-md/` 可写，避免路径穿越。
@@ -139,10 +139,11 @@ find old_php -name '*.php' -print0 | xargs -0 -n1 php -l
 
 # 2. 起环境（Docker 示例）
 #    php:8.3-apache 需装 pdo_mysql mysqli；MySQL 8 建库
-# 3. 访问 /install/，依次 do=3 → do=4 → do=5
-# 4. 首页带 X-Forwarded-For 访问，检查 IP 归属地
-# 5. 访问 /admin/ 设置密码，验证概览统计与栏目增删改
-# 6. 查库确认 yuip 有记录、system 字段正常
+# 3. 访问 /install/，依次 do=3 → do=4 → do=5（do=5 设置后台账号并写锁）
+# 4. 未完成 do=5 前访问 /、/login/、/admin/ 应被拦截
+# 5. 安装完成后首页带 X-Forwarded-For 访问，检查 IP 归属地
+# 6. 用安装时设置的后台账号登录 /admin/，验证统计与栏目增删改
+# 7. 查库确认 yuip 有记录、system 字段正常
 ```
 
 测试生成的 `config.php`、`install.lock` 不要提交。没有 Docker 时可用 PHP 内置服务器 + 本地 MySQL/MariaDB，但要确认 `mbstring` 已启用。
@@ -157,5 +158,5 @@ find old_php -name '*.php' -print0 | xargs -0 -n1 php -l
 - `vendor/` 在 web 根目录：Apache 已用 `.htaccess` 拒绝；nginx 要自己加 `location ^~ /vendor/ { deny all; }`。
 - 根 `.htaccess` 同时拒绝 `config.php`、`*.sql`、`*.lock` 的直接访问；nginx 需要等价的 `deny all` 规则，否则 34MB 的 `xwipadress.sql` 和数据库配置可能被直接下载。
 - PHP 8 已移除 `$str{0}`、`${var}`、`mysql_*`，改代码时不要引入。
-- `/admin/` 首次访问会要求设置密码；部署后应立即完成，否则默认哈希状态下任何访问者都可能抢先设置。
+- `/admin/` 新安装会在 `do=5` 写入账号密码，不会出现首次设置页；只有旧库仍是安装默认哈希且没有 `yudb.user` 时，首次访问才会要求补设。
 - 后台编辑需要 `nuoyis_about/nuoyis-web-md/` 可写；`sections.json` 损坏会让前台回落到默认 6 个栏目。
