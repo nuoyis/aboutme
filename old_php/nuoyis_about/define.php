@@ -57,10 +57,15 @@ exit();
 }
 
 #判断数据库连接
+if(!class_exists('PDO') || !extension_loaded('pdo_mysql')){
+    echo "error:4,缺少 pdo_mysql 扩展，无法连接数据库";
+    exit;
+}
 try {
     $db = new \Medoo\Medoo([
         'type'     => 'mysql',
         'host'     => $yudbconfig['dbhost'],
+        'port'     => !empty($yudbconfig['dbport']) ? (int)$yudbconfig['dbport'] : 3306,
         'database' => $yudbconfig['dbname'],
         'username' => $yudbconfig['dbuser'],
         'password' => $yudbconfig['dbpwd'],

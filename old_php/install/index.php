@@ -1,29 +1,73 @@
-<?php 
-//error_reporting(0);
+<?php
+/**
+ * aboutme 安装向导
+ * - 自包含 UI，不依赖外部 CDN
+ * - 数据库连接统一走 vendor/medoo（与站点运行环境一致）
+ * - 支持非 3306 端口
+ */
 @header('Content-Type: text/html; charset=UTF-8');
-// 安装时可能要导入 34MB 的 IP 归属地库，放开执行时间与内存限制
 @set_time_limit(0);
 @ini_set('memory_limit', '256M');
 
-// Medoo 连接与建表检测的薄封装，安装器与站点共用同一个上游库
-function nuo_medoo(array $cfg) {
+$configFile = __DIR__ . '/../nuoyis_about/config.php';
+$lockFile = __DIR__ . '/install.lock';
+$vendorFile = __DIR__ . '/../vendor/medoo/Medoo.php';
+
+$installed = file_exists($lockFile);
+$do = $installed ? '0' : (string)($_GET['do'] ?? '0');
+$isPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+
+$form = [
+    'dbhost' => '127.0.0.1',
+    'dbport' => '3306',
+    'dbuser' => '',
+    'dbpwd'  => '',
+    'dbname' => '',
+];
+if (file_exists($configFile)) {
+    include $configFile;
+    if (isset($yudbconfig) && is_array($yudbconfig)) {
+        foreach ($form as $key => $value) {
+            if (isset($yudbconfig[$key]) && $yudbconfig[$key] !== '') {
+                $form[$key] = (string)$yudbconfig[$key];
+            }
+        }
+    }
+}
+
+function h($value): string
+{
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+
+function nuo_medoo(array $cfg)
+{
+    if (!class_exists('PDO') || !extension_loaded('pdo_mysql')) {
+        throw new RuntimeException('未启用 pdo_mysql 扩展，无法连接 MySQL/MariaDB');
+    }
     $lib = __DIR__ . '/../vendor/medoo/Medoo.php';
     if (!file_exists($lib)) {
         throw new RuntimeException('缺少 vendor/medoo/Medoo.php，请重新拉取仓库');
     }
     require_once $lib;
-    return new \Medoo\Medoo([
+
+    $options = [
         'type'     => 'mysql',
-        'host'     => $cfg['dbhost'],
-        'database' => $cfg['dbname'],
-        'username' => $cfg['dbuser'],
-        'password' => $cfg['dbpwd'],
+        'host'     => $cfg['dbhost'] ?? '',
+        'database' => $cfg['dbname'] ?? '',
+        'username' => $cfg['dbuser'] ?? '',
+        'password' => $cfg['dbpwd'] ?? '',
         'charset'  => 'utf8mb4',
         'error'    => PDO::ERRMODE_EXCEPTION,
-    ]);
+    ];
+    if (!empty($cfg['dbport'])) {
+        $options['port'] = (int)$cfg['dbport'];
+    }
+    return new \Medoo\Medoo($options);
 }
 
-function nuo_table_exists($db, $table) {
+function nuo_table_exists($db, string $table): bool
+{
     try {
         $stmt = $db->query('SHOW TABLES LIKE ' . $db->quote($table));
         return $stmt && $stmt->fetch(PDO::FETCH_NUM) !== false;
@@ -32,363 +76,503 @@ function nuo_table_exists($db, $table) {
     }
 }
 
-function nuo_db_error(Throwable $e) {
+function nuo_db_error(Throwable $e): array
+{
     $driverCode = ($e instanceof PDOException && isset($e->errorInfo[1]))
         ? $e->errorInfo[1]
         : $e->getCode();
-    return ['code' => '101', 'dberrorcode' => $driverCode, 'error' => $e->getMessage()];
+
+    // Medoo 连接失败时会 new PDOException($message)，errorInfo 会丢失，从消息里补 [1045] 这类错误码
+    if (empty($driverCode) || (string)$driverCode === '0') {
+        if (preg_match('/\[(\d{3,5})\]/', $e->getMessage(), $match)) {
+            $driverCode = (int)$match[1];
+        }
+    }
+
+    return ['code' => $driverCode, 'message' => $e->getMessage()];
 }
 
-$do= $_GET['do'] ?? '0';
-if(file_exists(__DIR__ . '/install.lock')){
-	$installed=true;
-	$do='0';
-}else{
-    $installed=false;
+function nuo_import_sql($db, string $file, int &$ok, int &$fail, array &$errors): void
+{
+    $ok = 0;
+    $fail = 0;
+    if (!file_exists($file)) {
+        $fail++;
+        $errors[] = basename($file) . ' 不存在';
+        return;
+    }
+    $fh = fopen($file, 'rb');
+    if ($fh === false) {
+        $fail++;
+        $errors[] = basename($file) . ' 无法读取';
+        return;
+    }
+    $buffer = '';
+    while (($line = fgets($fh)) !== false) {
+        $buffer .= $line;
+        if (substr(rtrim($line), -1) !== ';') {
+            continue;
+        }
+        $statement = trim($buffer);
+        $buffer = '';
+        if ($statement === '') {
+            continue;
+        }
+        try {
+            $db->query($statement);
+            $ok++;
+        } catch (Throwable $e) {
+            $fail++;
+            if (count($errors) < 10) {
+                $errors[] = $e->getMessage();
+            }
+        }
+    }
+    fclose($fh);
 }
 
-function checkfunc($f,$m = false) {
-	if (function_exists($f)) {
-		return '<font color="green">可用</font>';
-	} else {
-		if ($m == false) {
-			return '<font color="black">不支持</font>';
-		} else {
-			return '<font color="red">不支持</font>';
-		}
-	}
+function render_db_form(array $form, array $errors = []): void
+{
+    if ($errors) {
+        echo '<div class="alert alert-error"><strong>配置未通过：</strong><ul>';
+        foreach ($errors as $error) {
+            echo '<li>' . h($error) . '</li>';
+        }
+        echo '</ul></div>';
+    }
+    ?>
+    <form method="post" action="?do=3" class="form">
+        <div class="grid">
+            <label class="field">
+                <span>数据库地址</span>
+                <input type="text" name="db_host" value="<?= h($form['dbhost']) ?>" placeholder="127.0.0.1" required>
+            </label>
+            <label class="field">
+                <span>端口</span>
+                <input type="number" name="db_port" value="<?= h($form['dbport']) ?>" min="1" max="65535" placeholder="3306" required>
+            </label>
+            <label class="field">
+                <span>用户名</span>
+                <input type="text" name="db_user" value="<?= h($form['dbuser']) ?>" placeholder="aboutme" required>
+            </label>
+            <label class="field">
+                <span>密码</span>
+                <input type="password" name="db_pwd" value="" placeholder="数据库密码" autocomplete="new-password" required>
+            </label>
+            <label class="field field-wide">
+                <span>数据库名</span>
+                <input type="text" name="db_name" value="<?= h($form['dbname']) ?>" placeholder="aboutme" required>
+            </label>
+        </div>
+        <div class="actions">
+            <a class="btn btn-ghost" href="?do=1">上一步</a>
+            <button class="btn btn-primary" type="submit">保存并检测连接</button>
+        </div>
+        <?php if (file_exists(__DIR__ . '/../nuoyis_about/config.php')): ?>
+            <p class="hint">已有 config.php？可以 <a href="?do=3&amp;jump=1">跳过填写直接检测</a>。</p>
+        <?php endif; ?>
+    </form>
+    <?php
 }
 
-function checkclass($f,$m = false) {
-	if (class_exists($f)) {
-		return '<font color="green">可用</font>';
-	} else {
-		if ($m == false) {
-			return '<font color="black">不支持</font>';
-		} else {
-			return '<font color="red">不支持</font>';
-		}
-	}
-}
-
+$step = $installed ? 4 : (in_array($do, ['0', '1'], true) ? 1 : ($do === '2' ? 2 : (in_array($do, ['3', '4'], true) ? 3 : 4)));
+$pageTitle = 'aboutme 安装向导';
 ?>
-
-
-<html lang="zh-cn">
+<!DOCTYPE html>
+<html lang="zh-CN">
 <head>
-<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
-<meta name="viewport" content="initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0,user-scalable=no,minimal-ui">
-<title>安装程序 - 诺依阁的个人介绍</title>
-<link href="//lf26-cdn-tos.bytecdntp.com/cdn/expire-1-M/bootstrap/4.5.3/css/bootstrap.min.css" rel="stylesheet"/>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= h($pageTitle) ?></title>
+<style>
+:root {
+    color-scheme: light;
+    --bg: #0f172a;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --success: #059669;
+    --danger: #dc2626;
+    --warning: #d97706;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 32px 16px 48px;
+    background: radial-gradient(circle at top left, #1e3a8a 0, var(--bg) 45%, #020617 100%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", Roboto, sans-serif;
+    line-height: 1.6;
+}
+.shell { width: 100%; max-width: 860px; margin: 0 auto; }
+.brand { color: #e2e8f0; margin-bottom: 22px; }
+.brand h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: .5px; }
+.brand p { margin: 0; color: #94a3b8; font-size: 14px; }
+.steps {
+    display: flex; gap: 8px; list-style: none; padding: 0; margin: 0 0 18px;
+    counter-reset: step;
+}
+.steps li {
+    flex: 1; padding: 9px 10px; border-radius: 10px; background: rgba(255,255,255,.08);
+    color: #cbd5e1; font-size: 13px; text-align: center; border: 1px solid rgba(255,255,255,.08);
+}
+.steps li::before { counter-increment: step; content: counter(step) ". "; opacity: .7; }
+.steps li.active { background: #dbeafe; color: #1e3a8a; border-color: #bfdbfe; font-weight: 600; }
+.steps li.done { background: rgba(5,150,105,.18); color: #6ee7b7; border-color: rgba(5,150,105,.35); }
+.card {
+    background: var(--card); border-radius: 18px; padding: 28px;
+    box-shadow: 0 24px 70px rgba(2, 6, 23, .45); border: 1px solid rgba(148,163,184,.18);
+}
+.card h2 { margin: 0 0 14px; font-size: 21px; }
+.card h3 { margin: 22px 0 8px; font-size: 16px; }
+.card p { margin: 8px 0; color: #374151; }
+.muted { color: var(--muted); font-size: 14px; }
+.alert { border-radius: 12px; padding: 12px 14px; margin: 14px 0; font-size: 14px; border: 1px solid; }
+.alert-success { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.alert-error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+.alert-warning { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.alert ul { margin: 6px 0 0; padding-left: 20px; }
+.table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+.table th, .table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table th { color: var(--muted); font-weight: 600; }
+.badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.badge-ok { background: #ecfdf5; color: var(--success); }
+.badge-bad { background: #fef2f2; color: var(--danger); }
+.badge-warn { background: #fffbeb; color: var(--warning); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 5px; font-size: 14px; }
+.field-wide { grid-column: 1 / -1; }
+.field span { color: #374151; font-weight: 600; }
+input {
+    width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 9px;
+    font-size: 14px; color: var(--text); background: #f8fafc; outline: none;
+}
+input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.15); background: #fff; }
+.actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 18px; border-radius: 9px; border: 1px solid transparent;
+    font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+}
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-ghost { background: #f8fafc; color: #334155; border-color: #cbd5e1; }
+.btn-ghost:hover { background: #f1f5f9; }
+.btn-danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.hint { color: var(--muted); font-size: 13px; margin-top: 14px; }
+.hint a, .card a { color: var(--primary); }
+code { background: #f1f5f9; border-radius: 5px; padding: 1px 5px; font-size: 13px; }
+.footer { color: #64748b; text-align: center; font-size: 12px; margin-top: 18px; }
+@media (max-width: 620px) {
+    body { padding-top: 18px; }
+    .card { padding: 20px; }
+    .grid { grid-template-columns: 1fr; }
+    .steps { flex-wrap: wrap; }
+    .steps li { flex: 1 1 45%; }
+}
+</style>
 </head>
 <body>
-<nav class="navbar navbar-fixed-top navbar-default">
-    <div class="container">
-      <div class="navbar-header">
-        <span class="navbar-brand">欢迎使用诺依阁的个人介绍安装系统</span>
-      </div>
-    </div>
-  </nav>
-  <div class="container" style="padding-top:60px;">
-    <div class="col-xs-12 col-sm-8 col-lg-6 center-block" style="float: none;">
+<main class="shell">
+    <header class="brand">
+        <h1>aboutme 安装向导</h1>
+        <p>诺依阁的个人介绍 · PHP <?= h(PHP_VERSION) ?> · 自包含安装程序</p>
+    </header>
 
-<?php if($do=='0'){?>
-<div class="panel panel-primary">
-	<div class="panel-heading" style="background: #66CCFF;">
-		<h3 class="panel-title" align="center">安装说明</h3>
-	</div>
-	<div class="panel-body">
-		<p><iframe src="./readme.txt" style="width:100%;height:465px;"></iframe></p>
-		<?php if($installed){ ?>
-		<div class="alert alert-warning">您已经安装过，如需重新安装请删除<font color=red></font>文件后再安装！</div>
-		<?php }else{?>
-		<p align="center"><a class="btn btn-primary" href="index.php?do=1">同意协议并开始安装</a></p>
-		<?php }?>
-	</div>
-</div>
+    <ol class="steps">
+        <li class="<?= $step === 1 ? 'active' : ($step > 1 ? 'done' : '') ?>">环境检查</li>
+        <li class="<?= $step === 2 ? 'active' : ($step > 2 ? 'done' : '') ?>">数据库配置</li>
+        <li class="<?= $step === 3 ? 'active' : ($step > 3 ? 'done' : '') ?>">导入数据</li>
+        <li class="<?= $step === 4 ? 'active' : '' ?>">完成</li>
+    </ol>
 
-<?php }elseif($do=='1'){?>
-<div class="panel panel-primary">
-	<div class="panel-heading">
-		<h3 class="panel-title" align="center">环境检查</h3>
-	</div>
-<div class="progress progress-striped">
-  <div class="progress-bar progress-bar-success" role="progressbar" aria-valuenow="40" aria-valuemin="0" aria-valuemax="100" style="width: 10%">
-	<span class="sr-only">10%</span>
-  </div>
-</div>
-<table class="table table-striped">
-	<thead>
-		<tr>
-			<th style="width:20%">函数检测</th>
-			<th style="width:15%">需求</th>
-			<th style="width:15%">当前</th>
-		</tr>
-	</thead>
-	<tbody>
-		<tr>
-			<td>PHP 5.2+</td>
-			<td>必须</td>
-			<td><?php echo phpversion(); ?></td>
-		</tr>
-		<tr>
-			<td>curl_exec()</td>
-			<td>必须</td>
-			<td><?php echo checkfunc('curl_exec',true); ?></td>
-		</tr>
-		<tr>
-			<td>file_get_contents()</td>
-			<td>必须</td>
-			<td><?php echo checkfunc('file_get_contents',true); ?></td>
-		</tr>
-	</tbody>
-</table>
-<p><span><a class="btn btn-primary" href="index.php?do=0">上一步</a></span>
-<span style="float:right"><a class="btn btn-primary" href="index.php?do=2" align="right">下一步</a></span></p>
-</div>
+    <section class="card">
+        <?php if ($installed && $do === '0'): ?>
+            <h2>已经安装过了</h2>
+            <div class="alert alert-warning">
+                检测到 <code>install/install.lock</code>。如需重新安装，请先删除该文件。
+            </div>
+            <p>你可以直接访问站点，或进入登录页。</p>
+            <div class="actions">
+                <a class="btn btn-primary" href="../">进入首页</a>
+                <a class="btn btn-ghost" href="../login/">登录页</a>
+            </div>
 
-<?php }elseif($do=='2'){?>
-<div class="panel panel-primary">
-	<div class="panel-heading">
-		<h3 class="panel-title" align="center">数据库配置</h3>
-	</div>
-<div class="progress progress-striped">
-  <div class="progress-bar progress-bar-success" role="progressbar" aria-valuenow="40" aria-valuemin="0" aria-valuemax="100" style="width: 30%">
-	<span class="sr-only">30%</span>
-  </div>
-</div>
-	<div class="panel-body">
-	<?php
-if(defined("SAE_ACCESSKEY"))
-echo <<<HTML
-检测到您使用的是SAE空间，支持一键安装，请点击 <a href="?do=3">下一步</a>
-HTML;
-else
-echo <<<HTML
-		<form action="?do=3" class="form-sign" method="post">
-		<label for="name">数据库地址:</label>
-		<input type="text" class="form-control" name="db_host" value="localhost">
-		<label for="name">数据库端口:</label>
-		<input type="text" class="form-control" name="db_port" value="3306">
-		<label for="name">数据库用户名:</label>
-		<input type="text" class="form-control" name="db_user">
-		<label for="name">数据库密码:</label>
-		<input type="text" class="form-control" name="db_pwd">
-		<label for="name">数据库名:</label>
-		<input type="text" class="form-control" name="db_name">
-		<br><input type="submit" class="btn btn-primary btn-block" name="submit" value="保存配置">
-		</form><br/>
-		（如果已事先填写好config.php相关数据库配置，请 <a href="?do=3&jump=1">点击此处</a> 跳过这一步！）
-HTML;
-?>
-	</div>
-</div>
+        <?php elseif ($do === '0'): ?>
+            <h2>开始之前</h2>
+            <p>这个向导会完成四件事：检查运行环境、保存数据库配置、创建数据表、导入 IP 归属地库。</p>
+            <h3>你需要准备</h3>
+            <ul>
+                <li>PHP 8.0+（推荐 8.3+），启用 <code>pdo_mysql</code>、<code>mbstring</code></li>
+                <li>一个可用的 MySQL 5.7+ / 8.x 或 MariaDB 数据库</li>
+                <li><code>nuoyis_about/</code> 与 <code>install/</code> 目录可写</li>
+            </ul>
+            <p class="muted">安装会导入约 34MB 的 IP 归属地库，耗时通常几秒到几十秒，请勿中途关闭页面。</p>
+            <div class="actions">
+                <span></span>
+                <a class="btn btn-primary" href="?do=1">开始检查环境</a>
+            </div>
 
-<?php }elseif($do=='3'){
-?>
-<div class="panel panel-primary">
-	<div class="panel-heading">
-		<h3 class="panel-title" align="center">保存数据库</h3>
-	</div>
-<div class="progress progress-striped">
-  <div class="progress-bar progress-bar-success" role="progressbar" aria-valuenow="40" aria-valuemin="0" aria-valuemax="100" style="width: 50%">
-	<span class="sr-only">50%</span>
-  </div>
-</div>
-	<div class="panel-body">
-<?php
-if(defined("SAE_ACCESSKEY") || (isset($_GET['jump']) && $_GET['jump']==1)){
-	if(defined("SAE_ACCESSKEY"))include_once __DIR__ . '/../includes/sae.php';
-	else if (file_exists(__DIR__ . '/../nuoyis_about/config.php')) include_once __DIR__ . '/../nuoyis_about/config.php';
-	if(empty($yudbconfig['dbuser'])||empty($yudbconfig['dbpwd'])||empty($yudbconfig['dbname'])) {
-		echo '<div class="alert alert-danger">请先填写好数据库并保存后再安装！<hr/><a href="javascript:history.back(-1)"><< 返回上一页</a></div>';
-	} else {
-		try {
-			$con = nuo_medoo($yudbconfig);
-			$conState = ['code' => '200'];
-		} catch (Throwable $e) {
-			$conState = nuo_db_error($e);
-		}
-		if($conState["code"]!="200"){
-			if($conState["dberrorcode"]==2002)
-				echo '<div class="alert alert-warning">连接数据库失败，数据库地址填写错误！</div>';
-			elseif($conState["dberrorcode"]==1045)
-				echo '<div class="alert alert-warning">连接数据库失败，数据库用户名或密码填写错误！</div>';
-			elseif($conState["dberrorcode"]==1049)
-				echo '<div class="alert alert-warning">连接数据库失败，数据库名不存在！</div>';
-			else
-				echo '<div class="alert alert-warning">连接数据库失败，['.$conState["dberrorcode"].']'.$conState["error"].'</div>';
-		}else{
-			echo '<div class="alert alert-success">数据库配置文件保存成功！</div>';
-			if(!nuo_table_exists($con, "yuip"))
-				echo '<p align="right"><a class="btn btn-primary btn-block" href="?do=4">创建数据表>></a></p>';
-			else
-				echo '<div class="list-group-item list-group-item-info">系统检测到你已安装过诺依阁的个人介绍系统</div>
-				<div class="list-group-item">
-					<a href="?do=6" class="btn btn-block btn-info">跳过安装</a>
-				</div>
-				<div class="list-group-item">
-					<a href="?do=4" onclick="if(!confirm(\'全新安装将会清空所有数据，是否继续？\')){return false;}" class="btn btn-block btn-warning">强制全新安装</a>
-				</div>';
-		}
-	}
-}else{
-	$db_host=isset($_POST['db_host'])?$_POST['db_host']:NULL;
-	$db_port=isset($_POST['db_port'])?$_POST['db_port']:NULL;
-	$db_user=isset($_POST['db_user'])?$_POST['db_user']:NULL;
-	$db_pwd=isset($_POST['db_pwd'])?$_POST['db_pwd']:NULL;
-	$db_name=isset($_POST['db_name'])?$_POST['db_name']:NULL;
+        <?php elseif ($do === '1'): ?>
+            <?php
+            $checks = [
+                ['PHP 版本', PHP_VERSION, version_compare(PHP_VERSION, '8.0.0', '>='), '需要 8.0+，推荐 8.3+'],
+                ['pdo_mysql 扩展', extension_loaded('pdo_mysql') ? '已启用' : '未启用', extension_loaded('pdo_mysql'), '用于连接 MySQL/MariaDB'],
+                ['mbstring 扩展', extension_loaded('mbstring') ? '已启用' : '未启用', extension_loaded('mbstring'), 'Parsedown 渲染中文需要'],
+                ['Medoo 依赖', file_exists($vendorFile) ? '已找到' : '缺失', file_exists($vendorFile), 'vendor/medoo/Medoo.php'],
+                ['配置目录可写', is_writable(__DIR__ . '/../nuoyis_about') ? '可写' : '不可写', is_writable(__DIR__ . '/../nuoyis_about'), '安装器要写入 config.php'],
+                ['安装目录可写', is_writable(__DIR__) ? '可写' : '不可写', is_writable(__DIR__), '安装完成要写入 install.lock'],
+            ];
+            $canContinue = true;
+            foreach ($checks as $check) {
+                if (!$check[2]) {
+                    $canContinue = false;
+                }
+            }
+            ?>
+            <h2>环境检查</h2>
+            <table class="table">
+                <thead><tr><th>项目</th><th>当前</th><th>说明</th><th>状态</th></tr></thead>
+                <tbody>
+                <?php foreach ($checks as $check): ?>
+                    <tr>
+                        <td><?= h($check[0]) ?></td>
+                        <td><?= h($check[1]) ?></td>
+                        <td class="muted"><?= h($check[3]) ?></td>
+                        <td><span class="badge <?= $check[2] ? 'badge-ok' : 'badge-bad' ?>"><?= $check[2] ? '通过' : '需处理' ?></span></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+            <?php if (!$canContinue): ?>
+                <div class="alert alert-error">有未通过的项目，请先处理后再继续。</div>
+            <?php endif; ?>
+            <div class="actions">
+                <a class="btn btn-ghost" href="?do=0">返回</a>
+                <?php if ($canContinue): ?>
+                    <a class="btn btn-primary" href="?do=2">下一步：填写数据库</a>
+                <?php endif; ?>
+            </div>
 
-	if($db_host==null || $db_port==null || $db_user==null || $db_pwd==null || $db_name==null){
-		echo '<div class="alert alert-danger">保存错误,请确保每项都不为空<hr/><a href="javascript:history.back(-1)"><< 返回上一页</a></div>';
-	} else {
-		$config="<?php
-#数据库重要配置文件，对于下面内容，请按照相应的区域进行修改
-#例如：'shost' => 'localhost',
-#                     ↑
-#       只需要修改上面localhost就行，不要去掉''
-#如果你数据库是阿里云，请将localhost改成对应的域名
-#本地搭建服务器或者与网站在同一个网站无需更改选项
-\$yudbconfig=Array(
-    'dbhost' => '{$db_host}',   #数据库服务器地址
-    'dbuser' => '{$db_user}',   #数据库用户名
-    'dbpwd' => '{$db_pwd}',     #数据库密码
-    'dbname' => '{$db_name}'    #数据库名
-);
-?>";
-        try {
-            $yudb = nuo_medoo([
-                'dbhost' => $db_host,
-                'dbuser' => $db_user,
-                'dbpwd'  => $db_pwd,
-                'dbname' => $db_name,
-            ]);
-            $yudbState = ['code' => '200'];
-        } catch (Throwable $e) {
-            $yudbState = nuo_db_error($e);
-        }
-		if($yudbState["code"]!="200"){
-			if($yudbState["dberrorcode"]==2002)
-				echo '<div class="alert alert-warning">连接数据库失败，数据库地址填写错误！</div>';
-			elseif($yudbState["dberrorcode"]==1045)
-				echo '<div class="alert alert-warning">连接数据库失败，数据库用户名或密码填写错误！</div>';
-			elseif($yudbState["dberrorcode"]==1049)
-				echo '<div class="alert alert-warning">连接数据库失败，数据库名不存在！</div>';
-			else
-				echo '<div class="alert alert-warning">连接数据库失败，['.$yudbState["dberrorcode"].']'.$yudbState["error"].'</div>';
-		}elseif(file_put_contents(__DIR__ . '/../nuoyis_about/config.php',$config)){
-			echo '<div class="alert alert-success">数据库配置文件保存成功！</div>';
-			if(!nuo_table_exists($yudb, "yuip"))
-				echo '<p align="right"><a class="btn btn-primary btn-block" href="?do=4">创建数据表>></a></p>';
-			else
-				echo '<div class="list-group-item list-group-item-info">系统检测到你已安装过诺依阁的个人介绍系统</div>
-				<div class="list-group-item">
-					<a href="?do=6" class="btn btn-block btn-info">跳过安装</a>
-				</div>
-				<div class="list-group-item">
-					<a href="?do=4" onclick="if(!confirm(\'全新安装将会清空所有数据，是否继续？\')){return false;}" class="btn btn-block btn-warning">强制全新安装</a>
-				</div>';
-		}else
-			echo '<div class="alert alert-danger">保存失败，请确保网站根目录有写入权限<hr/><a href="javascript:history.back(-1)"><< 返回上一页</a></div>';
-	}
-}
-?>
-	</div>
-</div>
-<?php }elseif($do=='4'){?>
-<div class="panel panel-primary">
-	<div class="panel-heading">
-		<h3 class="panel-title" align="center">创建数据表</h3>
-	</div>
-<div class="progress progress-striped">
-  <div class="progress-bar progress-bar-success" role="progressbar" aria-valuenow="40" aria-valuemin="0" aria-valuemax="100" style="width: 70%">
-	<span class="sr-only">70%</span>
-  </div>
-</div>
-	<div class="panel-body">
-<?php
-if(defined("SAE_ACCESSKEY"))include_once __DIR__ . '/../includes/sae.php';
-else if (file_exists(__DIR__ . '/../nuoyis_about/config.php')) include_once __DIR__ . '/../nuoyis_about/config.php';
-if(empty($yudbconfig['dbuser'])||empty($yudbconfig['dbpwd'])||empty($yudbconfig['dbname'])) {
-	echo '<div class="alert alert-danger">请先填写好数据库并保存后再安装！<hr/><a href="javascript:history.back(-1)"><< 返回上一页</a></div>';
-} else {
-	try {
-		$yudb = nuo_medoo($yudbconfig);
-	} catch (Throwable $ex) {
-		die('err:'.$ex->getMessage());
-	}
-	$t=0; $e=0; $error='';
-	// 按行流式导入：install.sql 建表，xwipadress.sql 是 34MB 的 IP 归属地库
-	foreach (array(__DIR__ . '/install.sql', __DIR__ . '/../xwipadress.sql') as $sqlFile) {
-		if (!file_exists($sqlFile)) continue;
-		$fh = fopen($sqlFile, 'rb');
-		if ($fh === false) { ++$e; $error .= htmlspecialchars($sqlFile, ENT_QUOTES, 'UTF-8').' 无法读取<br/>'; continue; }
-		$buffer = '';
-		while (($line = fgets($fh)) !== false) {
-			$buffer .= $line;
-			if (substr(rtrim($line), -1) !== ';') continue;
-			$statement = trim($buffer);
-			$buffer = '';
-			if ($statement === '') continue;
-			try {
-				$yudb->query($statement);
-				++$t;
-			} catch (Throwable $ex) {
-				++$e;
-				$error .= htmlspecialchars($ex->getMessage(), ENT_QUOTES, 'UTF-8').'<br/>';
-			}
-		}
-		fclose($fh);
-	}
-}
-if($e==0) {
-	echo '<div class="alert alert-success">安装成功！<br/>SQL成功'.$t.'句/失败'.$e.'句</div><p align="right"><a class="btn btn-block btn-primary" href="index.php?do=5">下一步>></a></p>';
-} else {
-	echo '<div class="alert alert-danger">安装失败<br/>SQL成功'.$t.'句/失败'.$e.'句<br/>错误信息：'.$error.'</div><p align="right"><a class="btn btn-block btn-primary" href="index.php?do=4">点此进行重试</a></p>';
-}
-?>
-	</div>
-</div>
+        <?php elseif ($do === '2'): ?>
+            <h2>数据库配置</h2>
+            <p class="muted">填写数据库连接信息，保存后会立即测试连接；配置写入 <code>nuoyis_about/config.php</code>。</p>
+            <?php render_db_form($form); ?>
 
-<?php }elseif($do=='5'){?>
-<div class="panel panel-primary">
-	<div class="panel-heading">
-		<h3 class="panel-title" align="center">安装完成</h3>
-	</div>
-<div class="progress progress-striped">
-  <div class="progress-bar progress-bar-success" role="progressbar" aria-valuenow="40" aria-valuemin="0" aria-valuemax="100" style="width: 100%">
-	<span class="sr-only">100%</span>
-  </div>
-</div>
-	<div class="panel-body">
-<?php
-	@file_put_contents(__DIR__ . '/install.lock','安装锁');
-	echo '<div class="alert alert-info"><font color="green">安装完成！管理账号和密码是:admin/123456丨官方群:593864053</font><br/><br/><a href="../">>>网站首页</a>｜<a href="../admin/">>>后台管理</a><hr/>更多设置选项请登录后台管理进行修改。<br/><br/><font color="#FF0033">如果你的空间不支持本地文件读写，请自行在install/ 目录建立 install.lock 文件！</font></div>';
-?>
-	</div>
-</div>
+        <?php elseif ($do === '3'): ?>
+            <h2>保存并检测连接</h2>
+            <?php
+            $errors = [];
+            $formErrors = [];
+            $connected = false;
+            $saved = false;
+            $hasTables = false;
+            $justJump = isset($_GET['jump']);
 
-<?php }elseif($do=='6'){?>
-<div class="panel panel-primary">
-	<div class="panel-heading">
-		<h3 class="panel-title" align="center">安装完成</h3>
-	</div>
-<div class="progress progress-striped">
-  <div class="progress-bar progress-bar-success" role="progressbar" aria-valuenow="40" aria-valuemin="0" aria-valuemax="100" style="width: 100%">
-	<span class="sr-only">100%</span>
-  </div>
-</div>
-	<div class="panel-body">
-<?php
-	@file_put_contents(__DIR__ . '/install.lock','安装锁');
-	echo '<div class="alert alert-info"><font color="green">安装完成！密码:123456丨作者网站:<a href="https://xuvce.com"></a></font><br/><br/><a href="../">>>网站首页</a>｜<a href="../admin/">>>后台管理</a><hr/>更多设置选项请登录后台管理进行修改。<br/><br/><font color="#FF0033">如果你的空间不支持本地文件读写，请自行在install/ 目录建立 install.lock 文件！</font></div>';
-?>
-	</div>
-</div>
+            if ($isPost) {
+                $form = [
+                    'dbhost' => trim((string)($_POST['db_host'] ?? '')),
+                    'dbport' => trim((string)($_POST['db_port'] ?? '3306')),
+                    'dbuser' => trim((string)($_POST['db_user'] ?? '')),
+                    'dbpwd'  => (string)($_POST['db_pwd'] ?? ''),
+                    'dbname' => trim((string)($_POST['db_name'] ?? '')),
+                ];
+                foreach ($form as $key => $value) {
+                    if ($value === '') {
+                        $formErrors[] = '请填写所有数据库字段';
+                        break;
+                    }
+                }
+                if (!ctype_digit($form['dbport']) || (int)$form['dbport'] < 1 || (int)$form['dbport'] > 65535) {
+                    $formErrors[] = '端口必须是 1-65535 的数字';
+                }
+            } elseif (!$justJump) {
+                $formErrors[] = '请先填写数据库配置';
+            }
 
-<?php }?>
+            if (!$formErrors) {
+                try {
+                    $con = nuo_medoo($form);
+                    $connected = true;
+                } catch (Throwable $e) {
+                    $errors[] = nuo_db_error($e);
+                }
+            }
 
-</div>
+            if ($connected && $isPost) {
+                $configContent = "<?php\n// aboutme 数据库配置（由安装器生成）\n\$yudbconfig = " . var_export($form, true) . ";\n";
+                if (@file_put_contents($configFile, $configContent) === false) {
+                    $errors[] = ['code' => 'write', 'message' => '写入 config.php 失败，请检查 nuoyis_about/ 目录权限'];
+                } else {
+                    $saved = true;
+                    $hasTables = nuo_table_exists($con, 'yuip');
+                }
+            }
+
+            if ($justJump && $connected) {
+                $saved = true;
+                $hasTables = nuo_table_exists($con, 'yuip');
+            }
+            ?>
+
+            <?php if ($formErrors): ?>
+                <?php render_db_form($form, $formErrors); ?>
+
+            <?php elseif ($errors): ?>
+                <?php $error = $errors[0]; ?>
+                <div class="alert alert-error">
+                    <strong>连接数据库失败</strong><br>
+                    错误码：<?= h($error['code']) ?><br>
+                    <?= h($error['message']) ?>
+                    <?php if ((string)$error['code'] === '2002'): ?><br>提示：数据库地址或端口不正确。<?php endif; ?>
+                    <?php if ((string)$error['code'] === '1045'): ?><br>提示：用户名或密码不正确。<?php endif; ?>
+                    <?php if ((string)$error['code'] === '1049'): ?><br>提示：数据库不存在，请先创建数据库。<?php endif; ?>
+                </div>
+                <?php render_db_form($form, []); ?>
+
+            <?php elseif ($saved): ?>
+                <div class="alert alert-success">数据库连接成功，配置已保存到 <code>nuoyis_about/config.php</code>。</div>
+                <?php if ($hasTables): ?>
+                    <div class="alert alert-warning">检测到 <code>yuip</code> 表已存在，系统可能已经安装过。</div>
+                    <div class="actions">
+                        <a class="btn btn-ghost" href="?do=6">跳过安装</a>
+                        <a class="btn btn-danger" href="?do=4" onclick="return confirm('全新安装会清空现有数据表，确定继续？')">强制全新安装</a>
+                    </div>
+                <?php else: ?>
+                    <p>下一步将创建数据表，并导入 IP 归属地库。</p>
+                    <div class="actions">
+                        <a class="btn btn-ghost" href="?do=2">修改配置</a>
+                        <a class="btn btn-primary" href="?do=4">创建数据表</a>
+                    </div>
+                <?php endif; ?>
+            <?php endif; ?>
+
+        <?php elseif ($do === '4'): ?>
+            <h2>创建数据表并导入数据</h2>
+            <?php
+            if (!file_exists($configFile)) {
+                echo '<div class="alert alert-error">还没有 config.php，请先完成数据库配置。</div>';
+                echo '<div class="actions"><a class="btn btn-primary" href="?do=2">去填写</a></div>';
+            } else {
+                include $configFile;
+                $importError = null;
+                try {
+                    $con = nuo_medoo($yudbconfig);
+                } catch (Throwable $e) {
+                    $importError = nuo_db_error($e);
+                }
+
+                if ($importError !== null) {
+                    echo '<div class="alert alert-error">连接数据库失败：' . h($importError['message']) . '</div>';
+                    echo '<div class="actions"><a class="btn btn-ghost" href="?do=2">返回修改配置</a></div>';
+                } else {
+                    $results = [];
+                    $totalOk = 0;
+                    $totalFail = 0;
+                    $allErrors = [];
+                    foreach ([
+                        'install.sql' => __DIR__ . '/install.sql',
+                        'xwipadress.sql' => __DIR__ . '/../xwipadress.sql',
+                    ] as $label => $file) {
+                        $ok = 0;
+                        $fail = 0;
+                        $fileErrors = [];
+                        nuo_import_sql($con, $file, $ok, $fail, $fileErrors);
+                        $results[] = ['label' => $label, 'ok' => $ok, 'fail' => $fail, 'errors' => $fileErrors];
+                        $totalOk += $ok;
+                        $totalFail += $fail;
+                        $allErrors = array_merge($allErrors, $fileErrors);
+                    }
+                    ?>
+                    <table class="table">
+                        <thead><tr><th>数据包</th><th>成功</th><th>失败</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($results as $result): ?>
+                            <tr>
+                                <td><?= h($result['label']) ?></td>
+                                <td><?= h($result['ok']) ?></td>
+                                <td><?= h($result['fail']) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                    <?php if ($totalFail === 0): ?>
+                        <div class="alert alert-success">全部导入成功：共 <?= h($totalOk) ?> 句 SQL。</div>
+                        <div class="actions">
+                            <span></span>
+                            <a class="btn btn-primary" href="?do=5">下一步：完成安装</a>
+                        </div>
+                    <?php else: ?>
+                        <div class="alert alert-error">
+                            导入完成，但有 <?= h($totalFail) ?> 句失败。<br>
+                            请检查数据库权限、MySQL 版本或错误信息后重试。
+                        </div>
+                        <?php if ($allErrors): ?>
+                            <pre class="hint" style="white-space:pre-wrap;max-height:220px;overflow:auto;"><?= h(implode("\n", $allErrors)) ?></pre>
+                        <?php endif; ?>
+                        <div class="actions">
+                            <a class="btn btn-ghost" href="?do=2">返回配置</a>
+                            <a class="btn btn-primary" href="?do=4">重试导入</a>
+                        </div>
+                    <?php endif; ?>
+                    <?php
+                }
+            }
+            ?>
+
+        <?php elseif ($do === '5' || $do === '6'): ?>
+            <h2>安装完成</h2>
+            <?php
+            $ready = false;
+            $lockError = '';
+            if (!file_exists($configFile)) {
+                $lockError = '还没有 config.php，请先完成数据库配置。';
+            } else {
+                include $configFile;
+                try {
+                    $lockDb = nuo_medoo($yudbconfig);
+                    $ready = nuo_table_exists($lockDb, 'yuip') && nuo_table_exists($lockDb, 'zdclose');
+                    if (!$ready) {
+                        $lockError = '数据表不完整，请先执行一次「创建数据表」。';
+                    }
+                } catch (Throwable $e) {
+                    $lockError = '连接数据库失败：' . $e->getMessage();
+                }
+            }
+
+            if (!$ready) {
+                echo '<div class="alert alert-error">' . h($lockError) . '</div>';
+                echo '<div class="actions"><a class="btn btn-primary" href="?do=4">去创建数据表</a></div>';
+            } else {
+                $lockOk = @file_put_contents($lockFile, '安装锁') !== false;
+                if (!$lockOk) {
+                    echo '<div class="alert alert-warning">install.lock 写入失败，请手动在 install/ 目录新建 install.lock 文件。</div>';
+                } else {
+                    echo '<div class="alert alert-success">install/install.lock 已写入，安装完成。</div>';
+                }
+                ?>
+                <p>建议安装完成后删除或重命名 <code>install/</code> 目录，避免被重复访问。</p>
+                <div class="actions">
+                    <a class="btn btn-ghost" href="../login/">登录页</a>
+                    <a class="btn btn-primary" href="../">进入首页</a>
+                </div>
+                <?php
+            }
+            ?>
+
+        <?php else: ?>
+            <h2>未知步骤</h2>
+            <p>参数不正确，请从第一步重新开始。</p>
+            <div class="actions"><a class="btn btn-primary" href="?do=1">重新开始</a></div>
+        <?php endif; ?>
+    </section>
+
+    <p class="footer">aboutme installer · 数据仅写入你自己的数据库</p>
+</main>
 </body>
 </html>

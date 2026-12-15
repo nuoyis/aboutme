@@ -335,6 +335,7 @@ function GetIps(){
               $db = new \Medoo\Medoo([
                   'type'     => 'mysql',
                   'host'     => $yudbconfig['dbhost'],
+                  'port'     => !empty($yudbconfig['dbport']) ? (int)$yudbconfig['dbport'] : 3306,
                   'database' => $yudbconfig['dbname'],
                   'username' => $yudbconfig['dbuser'],
                   'password' => $yudbconfig['dbpwd'],

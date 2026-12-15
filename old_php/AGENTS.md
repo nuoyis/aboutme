@@ -8,6 +8,7 @@ PHP 8.3 版个人介绍站。仓库级约定先读 `../AGENTS.md`。改数据库
 - MySQL 5.7+ / 8.x / MariaDB
 - 部署时 `old_php/` 就是站点根目录
 - 无 Composer 依赖；数据库层用 vendored 的 Medoo（`vendor/medoo/`）
+- 数据库配置字段：`dbhost`、`dbport`、`dbuser`、`dbpwd`、`dbname`；旧配置没有 `dbport` 时按 `3306` 处理
 
 ## 请求流程
 
@@ -62,13 +63,16 @@ old_php/
 | 0 | 说明页 |
 | 1 | 环境检查 |
 | 2 | 数据库表单 |
-| 3 | 保存 `nuoyis_about/config.php`、测试连接、检测是否已安装 |
+| 3 | 保存 `nuoyis_about/config.php`（含端口）、测试连接、检测是否已安装 |
 | 4 | 流式导入 `install.sql` + `../xwipadress.sql`，建表并导入 IP 库 |
-| 5 / 6 | 写 `install/install.lock`，完成 |
+| 5 / 6 | 确认 `yuip`/`zdclose` 表存在后写 `install/install.lock`，完成 |
 
 关键点：
 
 - 连接/建表检测用 `nuo_medoo()`、`nuo_table_exists()`、`nuo_db_error()`。
+- 安装器 UI 是自包含的（内联 CSS，不依赖 Bootstrap/CDN）；`nuo_db_error()` 会从 Medoo 包装后的异常消息里解析 `[1045]` 这类数字错误码。
+- `config.php` 用 `var_export()` 生成，避免密码中的引号破坏 PHP 语法。
+- `do=5/6` 只有确认 `yuip` 与 `zdclose` 存在时才写安装锁，不能跳过建表直接完成。
 - `do=4` 按行读取 SQL，语句以行尾 `;` 结束，避免把 34MB 文件一次性读进内存。
 - 安装器所有路径都用 `__DIR__`，不要改回 `../` 相对路径。
 - `config.php` 与 `install.lock` 由安装器生成，均被 `.gitignore` 忽略。
