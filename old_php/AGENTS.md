@@ -38,6 +38,7 @@ old_php/
 ├── install/
 │   ├── index.php                安装向导 do=0..6
 │   └── install.sql              建表脚本（唯一结构来源）
+├── api/site.php                 Vue 可选后端：栏目 HTML + 访客信息 JSON
 ├── nuoyis_about/
 │   ├── define.php               配置/连接/全局初始化
 │   ├── function.php             IP、UA、错误处理
@@ -111,7 +112,15 @@ $stmt = $db->query(
 3. 必须拼原生 WHERE 时才用 `$db->quote()`，且只用于字符串值。
 4. `vendor/medoo/Medoo.php` 由 `.github/workflows/sync-medoo.yml` 同步，**不要手改**；升级看 `vendor/medoo/UPSTREAM.md` / `VERSION`。
 5. `Medoo` 连接参数在 `define.php`；安装器里在 `nuo_medoo()`，两边改配置时保持一致。
-6. 首页、登录、后台、安装器所有入口都通过 Medoo；不要在任何地方 new PDO / mysqli / mysql_*。
+6. 首页、登录、后台、安装器、JSON API 所有入口都通过 Medoo；不要在任何地方 new PDO / mysqli / mysql_*。
+
+## JSON API（给 Vue 用）
+
+- 接口：`/api/site.php`，仅 GET；未安装时返回 `503 {"ok":false,"error":"not_installed"}`。
+- 返回 `site`（标题/作者/关键词/描述）、`visitor`（IP/归属地/时间/系统/浏览器）和 `sections`（slug/title/system/html）。
+- 栏目 HTML 由 `nuo_load_site_sections($ipInfo, false)` 生成，和 PHP 模板共用同一套 `sections.json` + Markdown 渲染；API 不输出广告代码。
+- 访客记录由 `nuo_record_visit()` 写入 `yuip`，带小时级限流；写入失败不影响内容返回。
+- CORS 目前是 `Access-Control-Allow-Origin: *`，只适合公开只读数据。
 
 ## 内容、栏目与后台
 
@@ -127,7 +136,7 @@ $stmt = $db->query(
   - 会话登录 + CSRF，`login/login.php` 与后台共用校验。
 - 后台页面：`index.php`（访问统计）、`sections.php`（列表/排序/显隐/删除）、`edit.php`（Markdown 编辑与预览）、`save.php`、`password.php`、`login.php`、`logout.php`；公共逻辑在 `_core.php`。
 - 栏目标识与文件名必须匹配 `^[a-zA-Z0-9_-]+\.md$`；写入前检查 `nuoyis-web-md/` 可写，避免路径穿越。
-- 后台只影响 PHP 版；Vue 版内容在 `new_vue/src/nuoyis_main/body.vue`，需要两边一致时手动同步。
+- 后台只影响 PHP 版；Vue 静态回退在构建时读取同一批 Markdown，后端模式通过 `/api/site.php` 实时读取。
 - 仓库不保留赞助/赞赏内容；不要重新加入赞赏码、银行卡号、赞助商链接。
 - 页面主 HTML 是 heredoc，改模板时注意 `{$navHtml}` / `{$contentHtml}` 占位符与转义。
 

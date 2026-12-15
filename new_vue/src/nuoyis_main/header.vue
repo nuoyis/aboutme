@@ -33,17 +33,17 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref } from "vue";
-const drawerOpen = ref(false);
+const drawerOpen = ref<boolean>(false);
 // 站点头像/图标全部随项目自托管
-const base = import.meta.env.BASE_URL;
+const base: string = import.meta.env.BASE_URL;
 const icons = {
   music: `${base}static/images/music.jpg`,
   bilibili: `${base}static/images/bilibili.ico`,
   blog: `${base}static/images/blog.ico`,
   qq: `${base}static/images/qq.jpg`,
-};
+} as const;
 </script>
 
 <style scoped>

@@ -368,4 +368,116 @@ function GetIps(){
       }
       return $address;
   }
+
+  /**
+   * 渲染「站点资讯」系统块的访问信息。
+   * @param array $info ip/froms/add_time/system/browser
+   * @param bool $includeAds 是否输出 AdSense 代码（API 场景不需要）
+   */
+  function nuo_webconfig_html(array $info, bool $includeAds = true): string
+  {
+      $e = function ($value) {
+          return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+      };
+      $html = '<p id="musicdg"></p>'
+          . '<p>你的IP:' . $e($info['ip'] ?? '') . '</p>'
+          . '<p>你来自:' . $e($info['froms'] ?? '') . '</p>'
+          . '<p>访问时间:' . $e($info['add_time'] ?? '') . '</p>'
+          . '<p>上次访问时间:维护中</p>'
+          . '<p>你的系统:' . $e($info['system'] ?? '') . '</p>'
+          . '<p>你的浏览器内核:' . $e($info['browser'] ?? '') . '</p>';
+      if ($includeAds) {
+          $html .= '<ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-4015694772463475" data-ad-slot="8371555862" data-ad-format="auto" data-full-width-responsive="true"><hr></ins>'
+              . '<script>(adsbygoogle = window.adsbygoogle || []).push({});</script>';
+      }
+      return $html;
+  }
+
+  /**
+   * 读取 sections.json，渲染每个栏目的 Markdown，供 PHP 模板和 JSON API 共用。
+   * @return array<int, array{slug:string,title:string,system:bool,html:string}>
+   */
+  function nuo_load_site_sections(array $ipInfo, bool $includeAds = true): array
+  {
+      $mdDir = dirname(__FILE__) . '/nuoyis-web-md';
+      $sections = [];
+      $sectionsFile = $mdDir . '/sections.json';
+      if (is_file($sectionsFile)) {
+          $decoded = json_decode((string)file_get_contents($sectionsFile), true);
+          if (is_array($decoded)) {
+              $sections = $decoded;
+          }
+      }
+      if (!$sections) {
+          $sections = [
+              ['slug' => 'webconfig', 'title' => '站点资讯', 'file' => 'webconfig.md', 'system' => true, 'visible' => true, 'sort' => 10],
+              ['slug' => 'experence', 'title' => '个人简介', 'file' => 'experence.md', 'system' => false, 'visible' => true, 'sort' => 20],
+              ['slug' => 'skill', 'title' => '会的方向', 'file' => 'skill.md', 'system' => false, 'visible' => true, 'sort' => 30],
+              ['slug' => 'jianzhanlist', 'title' => '建站历史', 'file' => 'jianzhanlist.md', 'system' => false, 'visible' => true, 'sort' => 40],
+              ['slug' => 'project', 'title' => '开源项目', 'file' => 'project.md', 'system' => false, 'visible' => true, 'sort' => 50],
+              ['slug' => 'friend', 'title' => '合作企业', 'file' => 'friend.md', 'system' => false, 'visible' => true, 'sort' => 60],
+          ];
+      }
+
+      $sections = array_values(array_filter($sections, function ($section) {
+          return is_array($section)
+              && !empty($section['visible'])
+              && !empty($section['slug'])
+              && !empty($section['title']);
+      }));
+      usort($sections, function ($a, $b) {
+          return ((int)($a['sort'] ?? 0)) <=> ((int)($b['sort'] ?? 0));
+      });
+
+      $parsedown = class_exists('\ParsedownToC')
+          ? new \ParsedownToC()
+          : new \Parsedown();
+
+      $result = [];
+      foreach ($sections as $section) {
+          $slug = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$section['slug']);
+          if ($slug === '') {
+              continue;
+          }
+          $title = trim((string)$section['title']);
+          if ($title === '') {
+              continue;
+          }
+          $html = '';
+          if (!empty($section['system'])) {
+              $html .= nuo_webconfig_html($ipInfo, $includeAds);
+          }
+          $file = basename((string)($section['file'] ?? ''));
+          if ($file !== '' && preg_match('/^[a-zA-Z0-9_-]+\.md$/', $file) && is_file($mdDir . '/' . $file)) {
+              $html .= $parsedown->body((string)file_get_contents($mdDir . '/' . $file));
+          }
+          $result[] = [
+              'slug'   => $slug,
+              'title'  => $title,
+              'system' => !empty($section['system']),
+              'html'   => $html,
+          ];
+      }
+      return $result;
+  }
+
+  /**
+   * 记录一次访客（小时级限流），供 JSON API 使用。
+   */
+  function nuo_record_visit($db, array $data, int $limit = 50): bool
+  {
+      try {
+          $count = $db->count('yuip', [
+              'ip' => $data['ip'] ?? '',
+              'add_time[>=' => date('Y-m-d H:00:00'),
+          ]);
+          if ($count > $limit) {
+              return false;
+          }
+          $db->insert('yuip', $data);
+          return true;
+      } catch (Throwable $e) {
+          return false;
+      }
+  }
 ?>

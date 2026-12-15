@@ -5,7 +5,11 @@
       |
       <img :data-src="beianIcon" :src="beianIcon">鄂公网安备 <a href="http://www.beian.gov.cn/portal/registerSystemInfo?recordcode=42011702000728">42011702000728</a>号
       <br>
-      个人介绍由Vue3重新编写,为您提供更好的访问体验
+      本站由 <a href="https://www.upyun.com/" target="_blank" rel="noopener">又拍云</a> 提供 CDN 加速/云存储服务
+      |
+      主站备案：<a href="//beian.miit.gov.cn" data-pjax-state="">鄂ICP备2023004941号-1</a>
+      <br>
+      个人介绍由 Vue 3 重新编写，为您提供更好的访问体验
       |
       Copyright © 2020 - 至今
       <a href="https://nuoyis.net" target="_blank"> 诺依阁 </a>
@@ -14,9 +18,9 @@
     <div id="fish-container" class="nuoyis_footer_fish"></div>
   </footer>
 </template>
-<script setup>
-const base = import.meta.env.BASE_URL;
-const beianIcon = `${base}static/images/beian.png`;
+<script setup lang="ts">
+const base: string = import.meta.env.BASE_URL;
+const beianIcon: string = `${base}static/images/beian.png`;
 </script>
 
 <style scoped>

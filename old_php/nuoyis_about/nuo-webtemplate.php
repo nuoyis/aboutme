@@ -11,68 +11,13 @@ if(isset($_COOKIE["lovablewyhgettime"]) && $_COOKIE["lovablewyhagreement"] === "
 echo '<meta charset="utf-8">';
 
 # 栏目与右侧内容由 nuoyis-web-md/sections.json 管理，后台可增删改排序
-$mdDir = dirname(__FILE__).'/nuoyis-web-md';
-$sections = [];
-$sectionsFile = $mdDir.'/sections.json';
-if (is_file($sectionsFile)) {
-    $decoded = json_decode((string)file_get_contents($sectionsFile), true);
-    if (is_array($decoded)) {
-        $sections = $decoded;
-    }
-}
-if (!$sections) {
-    $sections = [
-        ['slug' => 'webconfig', 'title' => '站点资讯', 'file' => 'webconfig.md', 'system' => true, 'visible' => true, 'sort' => 10],
-        ['slug' => 'experence', 'title' => '个人简介', 'file' => 'experence.md', 'system' => false, 'visible' => true, 'sort' => 20],
-        ['slug' => 'skill', 'title' => '会的方向', 'file' => 'skill.md', 'system' => false, 'visible' => true, 'sort' => 30],
-        ['slug' => 'jianzhanlist', 'title' => '建站历史', 'file' => 'jianzhanlist.md', 'system' => false, 'visible' => true, 'sort' => 40],
-        ['slug' => 'project', 'title' => '开源项目', 'file' => 'project.md', 'system' => false, 'visible' => true, 'sort' => 50],
-        ['slug' => 'friend', 'title' => '合作企业', 'file' => 'friend.md', 'system' => false, 'visible' => true, 'sort' => 60],
-    ];
-}
-$sections = array_values(array_filter($sections, function ($section) {
-    return is_array($section) && !empty($section['visible']) && !empty($section['slug']) && !empty($section['title']);
-}));
-usort($sections, function ($a, $b) {
-    return ((int)($a['sort'] ?? 0)) <=> ((int)($b['sort'] ?? 0));
-});
-
-function nuo_webconfig_html(array $info): string
-{
-    $e = function ($value) {
-        return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
-    };
-    return '<p id="musicdg"></p>'
-        . '<p>你的IP:' . $e($info['ip'] ?? '') . '</p>'
-        . '<p>你来自:' . $e($info['froms'] ?? '') . '</p>'
-        . '<p>访问时间:' . $e($info['add_time'] ?? '') . '</p>'
-        . '<p>上次访问时间:维护中</p>'
-        . '<p>你的系统:' . $e($info['system'] ?? '') . '</p>'
-        . '<p>你的浏览器内核:' . $e($info['browser'] ?? '') . '</p>'
-        . '<ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-4015694772463475" data-ad-slot="8371555862" data-ad-format="auto" data-full-width-responsive="true"><hr></ins>'
-        . '<script>(adsbygoogle = window.adsbygoogle || []).push({});</script>';
-}
-
-$Parsedown = new \ParsedownToC();
+$sections = nuo_load_site_sections($ipInfo, true);
 $navHtml = '';
 $contentHtml = '';
 foreach ($sections as $index => $section) {
-    $slug = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$section['slug']);
-    if ($slug === '') {
-        continue;
-    }
-    $title = htmlspecialchars((string)$section['title'], ENT_QUOTES, 'UTF-8');
-    $navHtml .= '<li class="' . ($index === 0 ? 'select' : '') . '" obj="' . $slug . '">' . $title . '</li>';
-
-    $inner = '';
-    if (!empty($section['system'])) {
-        $inner .= nuo_webconfig_html($ipInfo);
-    }
-    $file = basename((string)($section['file'] ?? ''));
-    if ($file !== '' && preg_match('/^[a-zA-Z0-9_-]+\.md$/', $file) && is_file($mdDir . '/' . $file)) {
-        $inner .= $Parsedown->body((string)file_get_contents($mdDir . '/' . $file));
-    }
-    $contentHtml .= '<div class="' . $slug . '">' . $inner . '</div>';
+    $navHtml .= '<li class="' . ($index === 0 ? 'select' : '') . '" obj="' . $section['slug'] . '">'
+        . htmlspecialchars($section['title'], ENT_QUOTES, 'UTF-8') . '</li>';
+    $contentHtml .= '<div class="' . $section['slug'] . '">' . $section['html'] . '</div>';
 }
 
 echo <<<HTML

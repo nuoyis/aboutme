@@ -2,7 +2,7 @@
 
 诺依阁的个人介绍网站，展示站点：<https://aboutme.nuoyis.net> ｜ <https://nuoyis.cn>
 
-仓库同时保留两套实现：`old_php/` 是可直接部署的 PHP 版，`new_vue/` 是 Vue 3 + Vite 重写版。两套版本的栏目与文案保持一致，可按服务器条件二选一部署。
+仓库同时保留两套实现：`old_php/` 是可直接部署的 PHP 版，`new_vue/` 是 Vue 3 + TypeScript + Vite 重写版。两套版本的栏目与文案保持一致，可按服务器条件二选一部署。
 
 ## 功能
 
@@ -11,13 +11,14 @@
 - 站点维护开关与安装向导（数据库配置、建表、导入 IP 归属地库）
 - Markdown 内容渲染（PHP 版）与移动端抽屉导航（Vue 版）
 - 所有前端静态资源自托管，不依赖外部 CDN（Vue 版）
+- Vue 可选调用 PHP API；未配置/关闭或后端不可达时自动只显示静态内容
 
 ## 技术栈
 
 | 部分 | 技术 |
 | --- | --- |
 | PHP 版 | PHP 8.3+、Medoo 2、PDO MySQL、Parsedown |
-| Vue 版 | Vue 3、Vite 5、vue-videobg |
+| Vue 版 | Vue 3、TypeScript、Vite 5、marked、vue-videobg |
 | 数据库 | MySQL 5.7+ / 8.x / MariaDB |
 | 运维 | GitHub Actions（同步 Medoo 上游） |
 
@@ -34,14 +35,17 @@ aboutme/
 │   ├── static/                  PHP 版 CSS / JS
 │   ├── vendor/medoo/            Medoo v2.6.1（由流水线同步，勿手改）
 │   └── xwipadress.sql           IP 归属地库（约 34MB）
-├── new_vue/                     Vue 3 版
+├── new_vue/                     Vue 3 + TypeScript 版
 │   ├── src/
-│   │   ├── main.js              挂载 Vue，并按 BASE_URL 加载装饰脚本
+│   │   ├── main.ts              挂载 Vue，并按 BASE_URL 加载装饰脚本
+│   │   ├── config.ts            构建前 PHP 后端开关/地址
+│   │   ├── content/staticSections.ts  静态回退（读取 PHP Markdown）
+│   │   ├── services/siteContent.ts    可选 PHP API 请求与熔断
 │   │   ├── App.vue
 │   │   ├── assets/main.css
 │   │   └── nuoyis_main/         header / body / footer 组件
 │   ├── public/static/           脚本、图片、视频、Live2D、图标字体
-│   └── vite.config.js
+│   └── vite.config.ts
 ├── .github/workflows/           sync-medoo.yml：每周同步 Medoo 上游
 ├── AGENTS.md                    仓库级 AI 协作说明
 ├── old_php/AGENTS.md            PHP 版 AI 协作说明
@@ -55,9 +59,19 @@ aboutme/
 ```bash
 cd new_vue
 npm install
-npm run dev       # 本地开发
-npm run build     # 产物在 new_vue/dist/
+npm run dev         # 本地开发
+npm run type-check  # vue-tsc 类型检查
+npm run build       # vue-tsc + vite build，产物在 new_vue/dist/
 ```
+
+#### Vue 可选 PHP 后端
+
+编辑 `new_vue/src/config.ts` 后再构建：
+
+- `backend.enabled: false` 或 `baseUrl` 为空：完全不请求后端，只显示静态内容。
+- 开启并填写 `baseUrl`：请求 `${baseUrl}/api/site.php`，用 PHP 后台的栏目和访问信息替换静态内容。
+- 页面先显示静态内容，后端超时/失败时保持静态；连续失败达到阈值后会冷却一段时间再重试。
+- 静态内容在构建时读取 `old_php/nuoyis_about/nuoyis-web-md/` 的 Markdown；后台改完内容后，静态模式需要重新构建，后端模式无需重新构建。
 
 ### PHP 版
 
@@ -76,7 +90,7 @@ npm run build     # 产物在 new_vue/dist/
 - 栏目配置在 `old_php/nuoyis_about/nuoyis-web-md/sections.json`；每个栏目对应同目录下的 `.md` 文件，后台保存后前台立即生效。
 - 密码使用 bcrypt 保存；旧版 md5 密码在登录成功后自动升级。
 - 旧数据库如果仍是安装默认哈希，首次访问 `/admin/` 会要求补设后台账号；新安装不会出现这一步，因为安装器已经写入。
-- 后台只影响 PHP 版；Vue 版栏目和文案在 `new_vue/src/nuoyis_main/body.vue`，需要保持一致时两边一起改。
+- 后台改的是 PHP 版内容；Vue 静态回退在构建时读取同一批 Markdown，后端模式则实时读取。需要静态模式同步时重新构建 Vue。
 - 部署后建议删除或重命名 `install/` 目录。
 - Apache 的 `.htaccess` 已禁止直接访问 `config.php`、`*.sql`、`vendor/`；nginx 需自行加 `location ~* \.(sql|lock)$ { deny all; }`、`location = /nuoyis_about/config.php { deny all; }`、`location ^~ /vendor/ { deny all; }`。
 
@@ -85,7 +99,7 @@ npm run build     # 产物在 new_vue/dist/
 - **Medoo 上游同步**：`old_php/vendor/medoo/` 是 vendored 副本，由 `.github/workflows/sync-medoo.yml` 每周一 UTC 04:00 检查上游 release；有新版本时自动提交。也可以手动触发 workflow。版本与 SHA-256 记录在 `old_php/vendor/medoo/UPSTREAM.md`。
 - **数据库访问**：PHP 版首页、登录、后台、安装器全部通过 Medoo（`$db` / `nuo_medoo()`）；旧的 `install/includes` DB 类和自写 `yuDB` 都已删除。
 - **静态资源**：Vue 版资源全部在 `new_vue/public/static/`，新增资源继续放这里；不要在模板里重新引入外部 CDN。
-- **内容管理**：PHP 版的栏目顺序、标题、显示状态与右侧 Markdown 内容在 `old_php/nuoyis_about/nuoyis-web-md/`（`sections.json` + 各 `.md` 文件），可全部通过 `/admin/` 维护；Vue 版仍是组件内静态内容，需要同步时手动改。
+- **内容管理**：PHP 版的栏目顺序、标题、显示状态与右侧 Markdown 内容在 `old_php/nuoyis_about/nuoyis-web-md/`（`sections.json` + 各 `.md` 文件），可全部通过 `/admin/` 维护；Vue 静态回退在构建时读取同一批文件，后端模式通过 API 读取。
 - **AI 协作**：根目录与两个子项目各有一份 `AGENTS.md`，换 AI 助手时先读对应文件即可快速了解结构、命令和禁区。
 
 ## 第三方资源
@@ -93,7 +107,7 @@ npm run build     # 产物在 new_vue/dist/
 感谢以下项目与作者：
 
 - [Medoo](https://github.com/catfan/Medoo)（MIT）：PHP 数据库层
-- [Vue 3](https://vuejs.org/) / [Vite](https://vitejs.dev/)：Vue 版框架与构建工具
+- [Vue 3](https://vuejs.org/) / [Vite](https://vitejs.dev/) / [marked](https://marked.js.org/)：Vue 版框架、构建工具与 Markdown 渲染
 - [vue-videobg](https://github.com/renoguyon/vue-videobg)：背景视频组件
 - [Parsedown](https://github.com/erusev/parsedown) / [ParsedownToc](https://github.com/Rebilly/parsedown-toc)：Markdown 渲染
 - [Live2D Widget](https://github.com/stevenjoezhang/live2d-widget) 与 Pio 模型：看板娘
