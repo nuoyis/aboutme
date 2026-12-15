@@ -90,7 +90,7 @@ header .icon img:hover {
 		  margin-top: 150px;
 		  text-align: center;
 		  }
-		  
+
 		.nuoyis_dot:nth-child(1) {
 		  animation-delay: 0.1s;
 		  background: #32aacc;
@@ -197,19 +197,19 @@ footer{
 	            padding: 2% 5%;
 	            border-radius: 10px
 	        }
-	
+
 	        .update ul {
 	            padding-left: 20px;
 	        }
-	
+
 	       .update ul li {
 	                line-height: 2.3
 	            }
-	
+
 	        .update a {
 	            color: #20a53a
 	        }
-	        
+
 	        ins.adsbygoogle[data-ad-status="unfilled"] {
             display: none !important;
             }
@@ -225,14 +225,14 @@ footer{
     transition:5s;
 }
 
-#nuoyis_zs2{  
+#nuoyis_zs2{
 	margin: auto;
 	border: 3px solid #00a0ff;
-    border-radius: 50%;  
-    transition: all 2.0s;  
-}  
+    border-radius: 50%;
+    transition: all 2.0s;
+}
 
-#nuoyis_zs2:hover{  
+#nuoyis_zs2:hover{
      transform: rotate(360deg);
 	 box-shadow: 0 0 10px #fff;
 	 -webkit-box-shadow: 0 0 19px #fff;
@@ -242,7 +242,7 @@ footer{
 	 -webkit-transform:rotate(360deg); /* Safari 和 Chrome */
 	 -o-transform:rotate(360deg); 	/* Opera */
 	 filter:progid:DXImageTransform.Microsoft.BasicImage(rotation=3);
-}  
+}
 
 .ft{
     top:5px;
@@ -397,8 +397,8 @@ li.link-item {
 	color: #fff;
 	width: 15%;
 	padding: 6px 0px 6px 0px;
-	transition:1s; 	
-	float: left;	
+	transition:1s;
+	float: left;
 }
 .leftcontent:hover{
 	transform: scale(1.05);
@@ -462,7 +462,7 @@ li.link-item {
 	    -webkit-animation: ad .4s;
 	    animation: agreement .4s;
 		}
-		
+
 		@keyframes agreement {
 		    0% {
 		        -webkit-transform: translate3d(0, 100%, 0);
@@ -475,7 +475,7 @@ li.link-item {
 		        transform: none;
 		    }
 		}
-		
+
 		@-webkit-keyframes agreement {
 		    0% {
 		        -webkit-transform: translate3d(0, 100%, 0);
@@ -487,11 +487,11 @@ li.link-item {
 
 /*兼容火狐*/
 .rightcontent {
-   scrollbar-width: none; 
+   scrollbar-width: none;
 }
 /* 兼容IE10+ */
-.rightcontent { 
-    -ms-overflow-style: none; 
+.rightcontent {
+    -ms-overflow-style: none;
 }
 
 .rightcontent div {
@@ -512,7 +512,7 @@ ul {
     list-style: none;
 }
 .share-group li{
-	padding:4px 12px; 
+	padding:4px 12px;
 	display:inline-block;
 }
 
@@ -521,7 +521,7 @@ footer a {
     color: pink;
 }
 
-        
+
 #nuoyis_rightmume{
     display: none;
 	position: fixed;
@@ -574,7 +574,7 @@ footer a {
     color: black;
     cursor: pointer;
 }
-        
+
 .nuoyis_agreement {
    background: #fefefe;
    border: #333 solid 1px;
@@ -593,29 +593,29 @@ footer a {
    -o-transition: -o-transform 0.3s ease-out;
    transition: transform 0.3s ease-out;
  }
- 
+
  .nuoyis_agreement-main {
    padding: 20px;
  }
- 
+
  .nuoyis_agreement-header,
  .nuoyis_agreement-footer {
    padding: 10px 20px;
  }
- 
+
  .nuoyis_agreement-header {
    border-bottom: #eee solid 1px;
  }
- 
+
  .nuoyis_agreement-header h2 {
    font-size: 20px;
  }
- 
+
  .nuoyis_agreement-footer {
    border-top: #eee solid 1px;
    text-align: right;
  }
- 
+
  .btn {
    background: #428bca;
    border: #357ebd solid 1px;
@@ -630,7 +630,7 @@ footer a {
    position: relative;
    transition: color 0.1s ease;
  }
- 
+
   .btn.btn-big {
    font-size: 18px;
    padding: 15px 20px;
@@ -668,7 +668,7 @@ footer a {
 	right: 0;
 	bottom: 0;
 	left: 0;
-	background: rgba(0,0,0,0.4);	
+	background: rgba(0,0,0,0.4);
 }
 #sidebar {
 	position: fixed;
@@ -696,4 +696,54 @@ footer a {
 }
 #sidebar ul a:hover {
 	background: #444;
-}                                                                         
+}
+
+/* Markdown 内容排版 */
+.rightcontent > div > h1,
+.rightcontent > div > h2,
+.rightcontent > div > h3,
+.rightcontent > div > h4 {
+	margin: 14px 0 8px;
+	line-height: 130%;
+	letter-spacing: 1px;
+}
+.rightcontent > div > p {
+	margin: 8px 0;
+}
+.rightcontent > div > ul,
+.rightcontent > div > ol {
+	margin: 8px 0 8px 22px;
+}
+.rightcontent > div > ul,
+.rightcontent > div ul {
+	list-style: disc;
+}
+.rightcontent > div > ol,
+.rightcontent > div ol {
+	list-style: decimal;
+}
+.rightcontent > div li {
+	margin: 4px 0;
+}
+.rightcontent > div > pre {
+	background: rgba(0, 0, 0, .28);
+	border: 1px solid rgba(255, 255, 255, .12);
+	border-radius: 8px;
+	padding: 10px 12px;
+	overflow: auto;
+}
+.rightcontent > div code {
+	background: rgba(0, 0, 0, .25);
+	border-radius: 4px;
+	padding: 1px 5px;
+}
+.rightcontent > div > blockquote {
+	border-left: 3px solid rgba(255, 255, 255, .35);
+	margin: 10px 0;
+	padding: 4px 12px;
+	opacity: .9;
+}
+.rightcontent > div img {
+	max-width: 100%;
+	height: auto;
+}

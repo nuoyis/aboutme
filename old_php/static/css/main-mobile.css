@@ -75,13 +75,13 @@ header .icon img:hover {
 #nuoyis_zs1 {
 	height: 100px;
     text-align: center;
-}         
-	
+}
+
 #nuoyis_zs1 ul {
     list-style: none;
     margin-left: 50px;
     }
-	
+
 #nuoyis_zs1 li {
     display: inline;
 	width:100px;
@@ -123,11 +123,11 @@ header .icon img:hover {
 }
 
 .rightcontent {
-   scrollbar-width: none; 
+   scrollbar-width: none;
 }
 
-.rightcontent { 
-    -ms-overflow-style: none; 
+.rightcontent {
+    -ms-overflow-style: none;
 }
 
 .rightcontent div {
@@ -293,4 +293,54 @@ footer{
     #nuoyis_zs1{
     margin: 50px auto;
 }
+}
+
+/* Markdown 内容排版 */
+.rightcontent > div > h1,
+.rightcontent > div > h2,
+.rightcontent > div > h3,
+.rightcontent > div > h4 {
+	margin: 14px 0 8px;
+	line-height: 130%;
+	letter-spacing: 1px;
+}
+.rightcontent > div > p {
+	margin: 8px 0;
+}
+.rightcontent > div > ul,
+.rightcontent > div > ol {
+	margin: 8px 0 8px 22px;
+}
+.rightcontent > div > ul,
+.rightcontent > div ul {
+	list-style: disc;
+}
+.rightcontent > div > ol,
+.rightcontent > div ol {
+	list-style: decimal;
+}
+.rightcontent > div li {
+	margin: 4px 0;
+}
+.rightcontent > div > pre {
+	background: rgba(0, 0, 0, .28);
+	border: 1px solid rgba(255, 255, 255, .12);
+	border-radius: 8px;
+	padding: 10px 12px;
+	overflow: auto;
+}
+.rightcontent > div code {
+	background: rgba(0, 0, 0, .25);
+	border-radius: 4px;
+	padding: 1px 5px;
+}
+.rightcontent > div > blockquote {
+	border-left: 3px solid rgba(255, 255, 255, .35);
+	margin: 10px 0;
+	padding: 4px 12px;
+	opacity: .9;
+}
+.rightcontent > div img {
+	max-width: 100%;
+	height: auto;
 }

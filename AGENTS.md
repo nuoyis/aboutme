@@ -9,8 +9,10 @@
 
 `aboutme` 是诺依阁的个人介绍网站，仓库同时保留两套实现，栏目与文案保持一致：
 
-- `old_php/`：PHP 8.3 + Medoo 2 + MySQL/MariaDB，自带安装器，可直接部署
+- `old_php/`：PHP 8.3 + Medoo 2 + MySQL/MariaDB，自带安装器与 `/admin/` 后台，可直接部署
 - `new_vue/`：Vue 3 + Vite 重写版，所有静态资源自托管
+
+PHP 版后台提供访问统计、栏目与右侧 Markdown 内容管理；栏目配置在 `old_php/nuoyis_about/nuoyis-web-md/sections.json`，每个栏目对应同目录的 `.md` 文件。后台只影响 PHP 版，Vue 版内容在组件里写死。
 
 两套版本不是同一个应用的编译产物，而是各自独立的实现。改文案/栏目时默认两边都要改。
 
@@ -18,7 +20,7 @@
 
 ```text
 aboutme/
-├── old_php/                  PHP 版站点根目录
+├── old_php/                  PHP 版站点根目录（含 admin/ 后台）
 ├── new_vue/                  Vue 3 版
 ├── .github/workflows/        sync-medoo.yml（每周同步 Medoo 上游）
 ├── README.md                 项目介绍与部署说明
@@ -49,8 +51,9 @@ cat old_php/vendor/medoo/VERSION
 3. **Vue 静态资源全部自托管**。放在 `new_vue/public/static/`，用 `${base}static/...`（`base = import.meta.env.BASE_URL`）引用；不要重新引入外部 CDN、dns-prefetch 或第三方脚本地址。
 4. **不提交生成文件**：`old_php/nuoyis_about/config.php`、`old_php/install/install.lock`、`new_vue/node_modules/`、`new_vue/dist/` 都不进版本库。
 5. **PHP 8.3+ 兼容**：禁止 `mysql_*`、`${var}` 字符串插值、`$str{0}` 花括号取址等已移除语法；路径用 `__DIR__`，不要依赖启动目录。
-6. **栏目/文案两边同步**：新增或删除导航项时，Vue 改 `new_vue/src/nuoyis_main/body.vue` 的 `dataList` 与对应 `v-show`；PHP 改 `old_php/nuoyis_about/nuo-webtemplate.php` 的导航 `<li obj>` 与右侧 `<div class>`。
+6. **栏目/文案两边同步**：Vue 改 `new_vue/src/nuoyis_main/body.vue` 的 `dataList` 与对应 `v-show`；PHP 优先用 `/admin/` 改 `nuoyis-web-md/sections.json` 和 Markdown 文件，不要手改模板里的导航/内容块。
 7. **敏感内容**：仓库不保留赞助/收款信息；不要重新加入赞赏码、银行卡号、赞助商链接。
+8. **后台与内容**：后台只改 PHP 版的 `sections.json` 与 Markdown 文件；栏目文件必须匹配 `^[a-zA-Z0-9_-]+\.md$`，写入前校验权限。不要把后台会话、密码哈希、CSRF 令牌写进日志或仓库。
 
 ## 验证清单
 
@@ -58,6 +61,7 @@ cat old_php/vendor/medoo/VERSION
 
 - Vue：`npm run build` 通过；`npm run preview` 打开页面，确认视频、鱼群、樱花、Live2D 正常，Network 里没有外部静态资源请求。
 - PHP：全量 `php -l` 通过；能跑起环境时走一遍安装（`/install/` 的 `do=3 → do=4 → do=5`），首页 200，`yuip` 有访客记录，IP 归属地正常。
+- 后台：`/admin/` 首次设置密码 → 登录 → 概览有统计 → 新增/编辑/删除栏目 → 前台导航与 Markdown 内容立即变化。
 - 改了 workflow：用 `workflow_dispatch` 手动触发一次，确认 `php -l` 全量检查通过、无变化时跳过提交。
 
 ## 已知坑
@@ -67,3 +71,4 @@ cat old_php/vendor/medoo/VERSION
 - `vendor/` 在站点根目录下：Apache 已用 `.htaccess` 拒绝访问；nginx 部署需自行加 `location ^~ /vendor/ { deny all; }`。
 - GitHub 对长期无提交的仓库会自动停用定时 workflow，需要时到 Actions 页面重新启用。
 - 本机如果用 `gh` 的 OAuth token 通过 HTTPS 推送 workflow 文件，会因缺少 `workflow` scope 被拒；改用 SSH，或先 `gh auth refresh -h github.com -s workflow`。
+- `/admin/` 首次访问会要求设置密码（数据库里还是安装默认哈希时）；部署后应立即完成，否则任何访问者都可能抢先设置。

@@ -1,0 +1,24 @@
+# 禁止目录列表
+Options -Indexes
+
+# 禁止直接访问数据库配置
+<Files "config.php">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</Files>
+
+# 禁止直接下载 SQL 数据包（安装器会从服务器内部读取）
+<FilesMatch "\.(sql|lock)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

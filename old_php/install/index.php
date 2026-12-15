@@ -326,6 +326,7 @@ code { background: #f1f5f9; border-radius: 5px; padding: 1px 5px; font-size: 13p
                 ['mbstring 扩展', extension_loaded('mbstring') ? '已启用' : '未启用', extension_loaded('mbstring'), 'Parsedown 渲染中文需要'],
                 ['Medoo 依赖', file_exists($vendorFile) ? '已找到' : '缺失', file_exists($vendorFile), 'vendor/medoo/Medoo.php'],
                 ['配置目录可写', is_writable(__DIR__ . '/../nuoyis_about') ? '可写' : '不可写', is_writable(__DIR__ . '/../nuoyis_about'), '安装器要写入 config.php'],
+                ['内容目录可写', is_writable(__DIR__ . '/../nuoyis_about/nuoyis-web-md') ? '可写' : '不可写', is_writable(__DIR__ . '/../nuoyis_about/nuoyis-web-md'), '后台编辑栏目要写入 Markdown'],
                 ['安装目录可写', is_writable(__DIR__) ? '可写' : '不可写', is_writable(__DIR__), '安装完成要写入 install.lock'],
             ];
             $canContinue = true;

@@ -1,0 +1,50 @@
+[
+    {
+        "slug": "webconfig",
+        "title": "站点资讯",
+        "file": "webconfig.md",
+        "system": true,
+        "visible": true,
+        "sort": 10
+    },
+    {
+        "slug": "experence",
+        "title": "个人简介",
+        "file": "experence.md",
+        "system": false,
+        "visible": true,
+        "sort": 20
+    },
+    {
+        "slug": "skill",
+        "title": "会的方向",
+        "file": "skill.md",
+        "system": false,
+        "visible": true,
+        "sort": 30
+    },
+    {
+        "slug": "jianzhanlist",
+        "title": "建站历史",
+        "file": "jianzhanlist.md",
+        "system": false,
+        "visible": true,
+        "sort": 40
+    },
+    {
+        "slug": "project",
+        "title": "开源项目",
+        "file": "project.md",
+        "system": false,
+        "visible": true,
+        "sort": 50
+    },
+    {
+        "slug": "friend",
+        "title": "合作企业",
+        "file": "friend.md",
+        "system": false,
+        "visible": true,
+        "sort": 60
+    }
+]

@@ -25,7 +25,8 @@ index.php
   │    ├─ 写入访客记录（yuip）
   │    └─ 读 zdclose / yudb，判断维护模式
   └─ nuoyis_about/nuo-webtemplate.php
-       ├─ 渲染 Markdown（experence.md / jianzhanlist.md）
+       ├─ 读 nuoyis-web-md/sections.json，按 sort 生成导航
+       ├─ 渲染每个栏目的 Markdown（Parsedown）
        └─ heredoc 输出整页 HTML
 ```
 
@@ -48,6 +49,7 @@ old_php/
 │   ├── Parsedown*.php           Markdown 渲染
 │   └── old/                     历史备份代码，勿在新流程引用
 ├── login/                       登录页 + 旧后台页面
+├── admin/                       后台：数据概览、栏目/Markdown 内容、改密码
 ├── static/                      PHP 版 CSS/JS
 ├── vendor/medoo/                Medoo v2.6.1（自动同步）
 ├── vendor/.htaccess             禁止直接访问 vendor
@@ -111,13 +113,23 @@ $stmt = $db->query(
 4. `vendor/medoo/Medoo.php` 由 `.github/workflows/sync-medoo.yml` 同步，**不要手改**；升级看 `vendor/medoo/UPSTREAM.md` / `VERSION`。
 5. `Medoo` 连接参数在 `define.php`；安装器里在 `nuo_medoo()`，两边改配置时保持一致。
 
-## 内容与模板
+## 内容、栏目与后台
 
-- 栏目在 `nuo-webtemplate.php`：左侧 `<li obj="xxx">` 与右侧 `<div class="xxx">` 必须一一对应。
-- `experence.md`、`jianzhanlist.md` 经 Parsedown 渲染；新增 Markdown 文件要同时加 `file_get_contents` 与 `body()`。
-- 修改栏目/文案时同步改 Vue 版 `new_vue/src/nuoyis_main/body.vue`。
+- 栏目与右侧内容的数据源是 `nuoyis_about/nuoyis-web-md/sections.json`：
+  ```json
+  {"slug":"experence","title":"个人简介","file":"experence.md","system":false,"visible":true,"sort":20}
+  ```
+  前台按 `sort` 生成左侧导航，`file` 指向同目录的 Markdown 文件；`system:true` 的栏目（`webconfig`）会先显示 IP/浏览器信息再渲染 Markdown。
+- 平时不要手改导航模板；优先用 `/admin/` 增删栏目、排序、隐藏、编辑 Markdown。
+- 后台地址 `/admin/`，登录密码在数据库 `yudb.password`：
+  - 首次使用（仍是安装默认哈希）访问 `/admin/` 会要求设置新密码；
+  - 支持 bcrypt，也兼容旧 md5，登录成功后自动升级为 bcrypt；
+  - 会话登录 + CSRF，`login/login.php` 与后台共用校验。
+- 后台页面：`index.php`（访问统计）、`sections.php`（列表/排序/显隐/删除）、`edit.php`（Markdown 编辑与预览）、`save.php`、`password.php`、`login.php`、`logout.php`；公共逻辑在 `_core.php`。
+- 栏目标识与文件名必须匹配 `^[a-zA-Z0-9_-]+\.md$`；写入前检查 `nuoyis-web-md/` 可写，避免路径穿越。
+- 后台只影响 PHP 版；Vue 版内容在 `new_vue/src/nuoyis_main/body.vue`，需要两边一致时手动同步。
 - 仓库不保留赞助/赞赏内容；不要重新加入赞赏码、银行卡号、赞助商链接。
-- 页面主 HTML 是 heredoc，新增动态输出注意转义，避免破坏 heredoc 或注入。
+- 页面主 HTML 是 heredoc，改模板时注意 `{$navHtml}` / `{$contentHtml}` 占位符与转义。
 
 ## 本地验证
 
@@ -129,7 +141,8 @@ find old_php -name '*.php' -print0 | xargs -0 -n1 php -l
 #    php:8.3-apache 需装 pdo_mysql mysqli；MySQL 8 建库
 # 3. 访问 /install/，依次 do=3 → do=4 → do=5
 # 4. 首页带 X-Forwarded-For 访问，检查 IP 归属地
-# 5. 查库确认 yuip 有记录、system 字段正常
+# 5. 访问 /admin/ 设置密码，验证概览统计与栏目增删改
+# 6. 查库确认 yuip 有记录、system 字段正常
 ```
 
 测试生成的 `config.php`、`install.lock` 不要提交。没有 Docker 时可用 PHP 内置服务器 + 本地 MySQL/MariaDB，但要确认 `mbstring` 已启用。
@@ -142,4 +155,7 @@ find old_php -name '*.php' -print0 | xargs -0 -n1 php -l
 - `HTTP_USER_AGENT`、`HTTP_HOST`、`REQUEST_URI` 可能不存在，取用前判空。
 - `ParsedownToc` 依赖 `mb_convert_encoding`，没开 `mbstring` 会 500。
 - `vendor/` 在 web 根目录：Apache 已用 `.htaccess` 拒绝；nginx 要自己加 `location ^~ /vendor/ { deny all; }`。
+- 根 `.htaccess` 同时拒绝 `config.php`、`*.sql`、`*.lock` 的直接访问；nginx 需要等价的 `deny all` 规则，否则 34MB 的 `xwipadress.sql` 和数据库配置可能被直接下载。
 - PHP 8 已移除 `$str{0}`、`${var}`、`mysql_*`，改代码时不要引入。
+- `/admin/` 首次访问会要求设置密码；部署后应立即完成，否则默认哈希状态下任何访问者都可能抢先设置。
+- 后台编辑需要 `nuoyis_about/nuoyis-web-md/` 可写；`sections.json` 损坏会让前台回落到默认 6 个栏目。

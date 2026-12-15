@@ -43,7 +43,7 @@ public/static/                  所有自托管静态资源
 
 - 栏目列表在 `src/nuoyis_main/body.vue` 的 `dataList`，右侧内容用 `v-show="number === N"` 对应。
 - 新增/删除栏目时，`dataList` 顺序、`v-show` 的 N、数组下标必须一致。
-- 改文案时同步改 PHP 版 `old_php/nuoyis_about/nuo-webtemplate.php`，两套版本内容保持一致。
+- 改文案时同步改 PHP 版；PHP 版内容可以通过 `/admin/` 管理（`nuoyis_about/nuoyis-web-md/`），Vue 版没有后台，仍需手改本组件并重新构建。
 - 仓库不保留赞助/赞赏内容，不要重新加入收款码、银行卡号、赞助商链接。
 
 ## 静态资源规则

@@ -30,6 +30,7 @@ aboutme/
 │   ├── install/                 安装向导 + install.sql
 │   ├── nuoyis_about/            配置、函数、模板、Markdown 内容、Medoo 连接
 │   ├── login/                   登录页与旧后台页面
+│   ├── admin/                   后台：访问统计、栏目与 Markdown 内容管理
 │   ├── static/                  PHP 版 CSS / JS
 │   ├── vendor/medoo/            Medoo v2.6.1（由流水线同步，勿手改）
 │   └── xwipadress.sql           IP 归属地库（约 34MB）
@@ -61,15 +62,27 @@ npm run build     # 产物在 new_vue/dist/
 ### PHP 版
 
 1. 要求 PHP 8.3+，启用 `pdo_mysql`、`mbstring`；准备一个 MySQL/MariaDB 数据库。
-2. 把 `old_php/` 作为站点根目录部署，确保 `nuoyis_about/` 与 `install/` 可写。
+2. 把 `old_php/` 作为站点根目录部署，确保 `nuoyis_about/`、`nuoyis_about/nuoyis-web-md/`、`install/` 可写。
 3. 浏览器访问 `/install/`，按向导填写数据库并安装。安装会导入 `install.sql` 和 34MB 的 `xwipadress.sql`，需要几十秒。
 4. 安装完成后会生成 `nuoyis_about/config.php` 与 `install/install.lock`，两者都不进版本库。
-5. 如果使用旧版数据库升级，需要给 `yuip` / `yulogin-ip` 的 `id` 补自增，并导入 `xwipadress.sql`；嫌麻烦可直接全新安装（访客数据会被清空）。
+5. 访问 `/admin/`，首次会要求设置后台密码；之后用该密码查看访问数据和管理栏目内容。
+6. 如果使用旧版数据库升级，需要给 `yuip` / `yulogin-ip` 的 `id` 补自增，并导入 `xwipadress.sql`；嫌麻烦可直接全新安装（访客数据会被清空）。
+
+## 后台管理
+
+- 地址：`/admin/`（仅 PHP 版）。
+- 功能：访问统计（总访问、独立 IP、今日/7 日/30 日、24 小时分布、最近访问、热门页面）、栏目与右侧 Markdown 内容管理、修改密码。
+- 栏目配置在 `old_php/nuoyis_about/nuoyis-web-md/sections.json`；每个栏目对应同目录下的 `.md` 文件，后台保存后前台立即生效。
+- 首次访问时如果数据库密码仍是安装默认值，会强制设置新的后台密码；密码使用 bcrypt 保存，兼容旧版 md5 并在登录成功后自动升级。
+- 后台只影响 PHP 版；Vue 版栏目和文案在 `new_vue/src/nuoyis_main/body.vue`，需要保持一致时两边一起改。
+- 部署后请立即设置后台密码，并建议删除或重命名 `install/` 目录。
+- Apache 的 `.htaccess` 已禁止直接访问 `config.php`、`*.sql`、`vendor/`；nginx 需自行加 `location ~* \.(sql|lock)$ { deny all; }`、`location = /nuoyis_about/config.php { deny all; }`、`location ^~ /vendor/ { deny all; }`。
 
 ## 维护说明
 
 - **Medoo 上游同步**：`old_php/vendor/medoo/` 是 vendored 副本，由 `.github/workflows/sync-medoo.yml` 每周一 UTC 04:00 检查上游 release；有新版本时自动提交。也可以手动触发 workflow。版本与 SHA-256 记录在 `old_php/vendor/medoo/UPSTREAM.md`。
 - **静态资源**：Vue 版资源全部在 `new_vue/public/static/`，新增资源继续放这里；不要在模板里重新引入外部 CDN。
+- **内容管理**：PHP 版的栏目顺序、标题、显示状态与右侧 Markdown 内容在 `old_php/nuoyis_about/nuoyis-web-md/`（`sections.json` + 各 `.md` 文件），可全部通过 `/admin/` 维护；Vue 版仍是组件内静态内容，需要同步时手动改。
 - **AI 协作**：根目录与两个子项目各有一份 `AGENTS.md`，换 AI 助手时先读对应文件即可快速了解结构、命令和禁区。
 
 ## 第三方资源

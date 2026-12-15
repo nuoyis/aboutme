@@ -1,20 +1,16 @@
 <?php
 //原文由https://blog.csdn.net/weixin_41460722/article/details/107114995提供
 header("Content-Type: text/html;charset=utf-8");
-include '../nuoyis_about/define.php';
+require_once __DIR__ . '/../admin/_core.php';
 $password = isset($_POST['password']) ? $_POST['password'] : "";
 if (!empty($password)) {
-    // 旧版本查的是不存在的 xwsql 表，这里统一到安装脚本创建的 yudb 表
-    $dbpassword = $db->get("yudb", "*", ["id" => 1]);
-    $md5paw=md5($password);
-    if (is_array($dbpassword) && isset($dbpassword['password']) && $md5paw === $dbpassword['password'])
-    { 
+    // 与后台共用校验：兼容老 md5，成功后升级为 password_hash
+    if (admin_verify_password($password)) {
+        admin_login_user();
         setcookie("nuoaboutme", "1", time() + 7 * 24 * 3600, "/");
         header("Location:./");
         exit;
-    }
-    else
-    {
+    } else {
         header("Location:./login.php?err=1");
     }
 }

@@ -9,11 +9,72 @@ if(isset($_COOKIE["lovablewyhgettime"]) && $_COOKIE["lovablewyhagreement"] === "
     $gettime=$time;
 }
 echo '<meta charset="utf-8">';
-$experence = file_get_contents(dirname(__FILE__).'/nuoyis-web-md/experence.md');
-$jianzhanlist = file_get_contents(dirname(__FILE__).'/nuoyis-web-md/jianzhanlist.md');
+
+# 栏目与右侧内容由 nuoyis-web-md/sections.json 管理，后台可增删改排序
+$mdDir = dirname(__FILE__).'/nuoyis-web-md';
+$sections = [];
+$sectionsFile = $mdDir.'/sections.json';
+if (is_file($sectionsFile)) {
+    $decoded = json_decode((string)file_get_contents($sectionsFile), true);
+    if (is_array($decoded)) {
+        $sections = $decoded;
+    }
+}
+if (!$sections) {
+    $sections = [
+        ['slug' => 'webconfig', 'title' => '站点资讯', 'file' => 'webconfig.md', 'system' => true, 'visible' => true, 'sort' => 10],
+        ['slug' => 'experence', 'title' => '个人简介', 'file' => 'experence.md', 'system' => false, 'visible' => true, 'sort' => 20],
+        ['slug' => 'skill', 'title' => '会的方向', 'file' => 'skill.md', 'system' => false, 'visible' => true, 'sort' => 30],
+        ['slug' => 'jianzhanlist', 'title' => '建站历史', 'file' => 'jianzhanlist.md', 'system' => false, 'visible' => true, 'sort' => 40],
+        ['slug' => 'project', 'title' => '开源项目', 'file' => 'project.md', 'system' => false, 'visible' => true, 'sort' => 50],
+        ['slug' => 'friend', 'title' => '合作企业', 'file' => 'friend.md', 'system' => false, 'visible' => true, 'sort' => 60],
+    ];
+}
+$sections = array_values(array_filter($sections, function ($section) {
+    return is_array($section) && !empty($section['visible']) && !empty($section['slug']) && !empty($section['title']);
+}));
+usort($sections, function ($a, $b) {
+    return ((int)($a['sort'] ?? 0)) <=> ((int)($b['sort'] ?? 0));
+});
+
+function nuo_webconfig_html(array $info): string
+{
+    $e = function ($value) {
+        return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+    };
+    return '<p id="musicdg"></p>'
+        . '<p>你的IP:' . $e($info['ip'] ?? '') . '</p>'
+        . '<p>你来自:' . $e($info['froms'] ?? '') . '</p>'
+        . '<p>访问时间:' . $e($info['add_time'] ?? '') . '</p>'
+        . '<p>上次访问时间:维护中</p>'
+        . '<p>你的系统:' . $e($info['system'] ?? '') . '</p>'
+        . '<p>你的浏览器内核:' . $e($info['browser'] ?? '') . '</p>'
+        . '<ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-4015694772463475" data-ad-slot="8371555862" data-ad-format="auto" data-full-width-responsive="true"><hr></ins>'
+        . '<script>(adsbygoogle = window.adsbygoogle || []).push({});</script>';
+}
+
 $Parsedown = new \ParsedownToC();
-$experence = $Parsedown->body($experence);
-$jianzhanlist = $Parsedown->body($jianzhanlist);
+$navHtml = '';
+$contentHtml = '';
+foreach ($sections as $index => $section) {
+    $slug = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$section['slug']);
+    if ($slug === '') {
+        continue;
+    }
+    $title = htmlspecialchars((string)$section['title'], ENT_QUOTES, 'UTF-8');
+    $navHtml .= '<li class="' . ($index === 0 ? 'select' : '') . '" obj="' . $slug . '">' . $title . '</li>';
+
+    $inner = '';
+    if (!empty($section['system'])) {
+        $inner .= nuo_webconfig_html($ipInfo);
+    }
+    $file = basename((string)($section['file'] ?? ''));
+    if ($file !== '' && preg_match('/^[a-zA-Z0-9_-]+\.md$/', $file) && is_file($mdDir . '/' . $file)) {
+        $inner .= $Parsedown->body((string)file_get_contents($mdDir . '/' . $file));
+    }
+    $contentHtml .= '<div class="' . $slug . '">' . $inner . '</div>';
+}
+
 echo <<<HTML
 <!DOCTYPE html>
         <!-- this is OK(code 200) -->
@@ -100,70 +161,12 @@ echo <<<HTML
 </header>
 <div id="nuoyis_zs1" class="leftcontent">
 		<ul>
-		    <li class="select" obj="webconfig">站点资讯</li>
-            <li obj="experence">个人简介</li>
-			<li obj="skill">会的方向</li>
-			<li obj="jianzhanlist">建站历史</li>
-			<li obj="project">开源项目</li>
-			<li obj="friend">合作企业</li>
+			{$navHtml}
 		</ul>
 	</div>
 	<div class="rightcontent" id="rightcontent">
-	    <div class="webconfig">
-	    <p id="musicdg"></p>
-	    <p>你的IP:{$ipInfo['ip']}</p>
-	    <p>你来自:{$ipInfo['froms']}</p>
-	    <p>访问时间:{$ipInfo['add_time']}</p>
-	    <p>上次访问时间:维护中</p>
-	    <p>你的系统:{$ipInfo['system']}</p>
-	    <p>你的浏览器内核:{$ipInfo['browser']}</p>
-	    <ins class="adsbygoogle"
-        style="display:block"
-        data-ad-client="ca-pub-4015694772463475"
-        data-ad-slot="8371555862"
-        data-ad-format="auto"
-        data-full-width-responsive="true"><hr></ins>
-       <script>
-       (adsbygoogle = window.adsbygoogle || []).push({});
-       </script>
-	    </div>
-		<div class="experence">{$experence}</div>
-		<div class="skill">
-             主要以C，PHP，HTML，Java四科语言为主</br>JavaScript,python方面有资源有梦想时学为辅</br>MYSQL，microsoft database等数据库软件为强制学内容，必定要进修</br>剩下啥汇编语言先放着，有时间就开始搞
-		</div>
-		<div class="jianzhanlist">{$jianzhanlist}</div>
-		<div class="project">
-			<h4>关于项目</h4>
-			<p>aboutme 是诺依阁的个人介绍网站，仓库同时保留 PHP 与 Vue 3 两套实现，内容与导航保持一致。</p>
-			<h4>技术栈</h4>
-			<p>PHP 8.3 + Medoo（PHP 版）｜Vue 3 + Vite（Vue 版）｜MySQL / MariaDB</p>
-			<h4>项目结构</h4>
-			<ul>
-				<li><code>old_php/</code>：PHP 版站点、安装器与数据库脚本</li>
-				<li><code>new_vue/</code>：Vue 3 版站点，静态资源全部自托管</li>
-				<li><code>.github/workflows/</code>：Medoo 上游同步流水线</li>
-			</ul>
-			<p>仓库地址：<a href="https://github.com/nuoyis/aboutme" target="_blank" rel="noopener">github.com/nuoyis/aboutme</a></p>
-		</div>
-			<div class="friend">
-		 <div class="links">
-			<ul class="link-items fontSmooth">
-			    <li class="link-item">
-			            <img data-src="https://cloudcache.tencent-cloud.cn/open_proj/proj_qcloud_v2/tc-console/dnspod/gateway/css/img/dnspod.ico" src="https://q.qlogo.cn/headimg_dl?dst_uin=914205978&spec=640&img_type=jpg"><a class="link-item-inner effect-apollo" href="https://www.dnspod.cn/" target="_blank">Dnspod</a><div class="linkdes">域名解析统计/服务器商</div></li>
-			        <li class="link-item">
-			            <img data-src="https://www.cccyun.net/favicon.ico" src="https://q.qlogo.cn/headimg_dl?dst_uin=914205978&spec=640&img_type=jpg"><a class="link-item-inner effect-apollo" href="https://www.cccyun.net/" target="_blank">彩虹云主机</a><div class="linkdes">本站采用的付费虚拟主机</div></li>
-			        <li class="link-item">
-			            <img data-src="https://q.qlogo.cn/headimg_dl?dst_uin=914205978&spec=640&img_type=jpg" src="https://q.qlogo.cn/headimg_dl?dst_uin=914205978&spec=640&img_type=jpg" src="https://q.qlogo.cn/headimg_dl?dst_uin=914205978&spec=640&img_type=jpg"><a class="link-item-inner effect-apollo" href="https://nuoyis.net" target="_blank">雨晨风蓝</a><div class="linkdes">本站站长的工作室</div></li>
-			        <li class="link-item">
-			            <img data-src="https://starxn.com/favicon.ico" src="https://q.qlogo.cn/headimg_dl?dst_uin=914205978&spec=640&img_type=jpg"><a class="link-item-inner effect-apollo" href="https://starxn.com/" target="_blank">星辰云</a><div class="linkdes">虚拟主机/服务器提供商</div></li>
-			        <li class="link-item">
-			            <img data-src="https://www.aliyun.com/favicon.ico" src="https://q.qlogo.cn/headimg_dl?dst_uin=914205978&spec=640&img_type=jpg"><a class="link-item-inner effect-apollo" href="https://aliyun.com/" target="_blank">阿里云</a><div class="linkdes">本站域名注册商/服务器商</div></li>
-			            <li class="link-item">
-			            <img data-src="https://anthonylxd.github.io/image/tubiao.ico" src="https://q.qlogo.cn/headimg_dl?dst_uin=914205978&spec=640&img_type=jpg"><a class="link-item-inner effect-apollo" href="http://anthonylxd.github.io/" target="_blank">Anthonylxd</a><div class="linkdes">征用大佬前端部分区域</div></li>
-			</ul>
-		</div>
+		{$contentHtml}
 	</div>
-</div>
 <footer>
 <div id="ft" class="ft">
     <span id="nuoyis_tx"></span>
@@ -184,6 +187,7 @@ echo <<<HTML
     Copyright © 2020 - 至今
     <a href="https://nuoyis.net" target="_blank" style="color:#999;"> {$authorname} </a>
     All Rights Reserved.
+    <br><a href="admin/" style="color:#888;text-decoration:none;">后台管理</a>
     </p>
 </div>
 <div id="fish-container" class="nuoyis_footer-fish"></div>
