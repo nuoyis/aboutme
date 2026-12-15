@@ -4,12 +4,14 @@ header("Content-Type: text/html;charset=utf-8");
 include '../nuoyis_about/define.php';
 $password = isset($_POST['password']) ? $_POST['password'] : "";
 if (!empty($password)) {
-    $dbpassword = $yudb->yuquery("xwsql","id = 1");
+    // 旧版本查的是不存在的 xwsql 表，这里统一到安装脚本创建的 yudb 表
+    $dbpassword = $yudb->yuquery("yudb","id = 1");
     $md5paw=md5($password);
-    if ($md5paw == $dbpassword['data']['password'])
+    if (isset($dbpassword['data']['password']) && $md5paw === $dbpassword['data']['password'])
     { 
-        setcookie("nuoaboutme", "1", time() + 7 * 24 * 3600);
+        setcookie("nuoaboutme", "1", time() + 7 * 24 * 3600, "/");
         header("Location:./");
+        exit;
     }
     else
     {

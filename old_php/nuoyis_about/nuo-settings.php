@@ -11,29 +11,40 @@ if(empty($_SERVER['HTTP_REFERER'])){
 
 #限制ip访问次数
 //select count(id) as num FROM yuip where ip ="."'".$ip."'"." AND add_time>="."'".date('Y-m-d H:00:00',time())."'
-$script = $yudb->yuquery("yuip","ip ="."'".$ip."'"." AND add_time>="."'".date('Y-m-d H:00:00',time())."'","count(id) as num");
-if($script["code"]==200)
-if($script["data"]!=false&&$script["data"]["num"]>50){
+$script = $yudb->yuquery(
+    "yuip",
+    "ip = " . $yudb->quote($ip) . " AND add_time >= " . $yudb->quote(date('Y-m-d H:00:00', time())),
+    "count(id) as num"
+);
+if($script["code"]==200 && !empty($script["data"]) && $script["data"]["num"]>50){
     echo "你已被小惟安全防火墙拦截，请稍后再试";
     exit;
 }
 
-//INSERT INTO yuip (ip,froms,add_time,system,browser,pageview,source_link) VALUES ('$ip','$froms',now(),'$os','$broswer','$url','$source_link')
-$ipInfo = array('ip'=> $ip, 'froms' => $froms, 'add_time' => date('Y-m-d H:i:s',time()), 'system' => $os, 'browser' => $broswer, 'froms' => $froms, 'pageview' => $url, 'source_link' => $source_link );
+//INSERT INTO yuip (ip,froms,add_time,system,browser,pageview,source_link) VALUES (...)
+$ipInfo = array(
+    'ip'          => $ip,
+    'froms'       => $froms,
+    'add_time'    => date('Y-m-d H:i:s', time()),
+    'system'      => $os,
+    'browser'     => $broswer,
+    'pageview'    => $url,
+    'source_link' => $source_link,
+);
 $yudb->yuinsert("yuip", $ipInfo);
 
 #站点维护检测，不维护则返回站点数据
 #SELECT * FROM `zdclose` WHERE `id` = 1
 $put = $yudb->yuquery("zdclose","id = 1");
-if($put["code"]==200)
+if($put["code"]==200 && !empty($put["data"]))
 {
 #SELECT * FROM `yusql` WHERE `id` = 1
 $webdb = $yudb->yuquery("yudb","id = 1");
-$web = $webdb["data"];
-$authorname = $web['authorname'];
-$title2 = $web['title2'];
-$Keywords = $web['Keywords'];
-$description = $web['description'];
+$web = (isset($webdb["data"]) && $webdb["data"] != false) ? $webdb["data"] : array();
+$authorname = isset($web['authorname']) ? $web['authorname'] : '';
+$title2 = isset($web['title2']) ? $web['title2'] : '';
+$Keywords = isset($web['Keywords']) ? $web['Keywords'] : '';
+$description = isset($web['description']) ? $web['description'] : '';
 if($put["data"]["close"] == 1){
 include_once dirname(__FILE__).'/nuo-weihu.php';
 exit;

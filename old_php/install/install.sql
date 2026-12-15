@@ -3,23 +3,25 @@ DROP TABLE IF EXISTS `yulogin-ip`;
 DROP TABLE IF EXISTS `yudb`;
 DROP TABLE IF EXISTS `zdclose`;
 CREATE TABLE `yuip` (
-  `id` int(10) UNSIGNED NOT NULL COMMENT 'id',
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'id',
   `ip` char(30) DEFAULT NULL COMMENT 'ip地址',
   `froms` char(100) DEFAULT NULL COMMENT '归属地',
   `add_time` datetime NOT NULL COMMENT '添加时间',
   `system` char(60) DEFAULT NULL COMMENT '操作系统',
   `browser` char(200) DEFAULT NULL COMMENT '浏览器',
   `pageview` char(200) DEFAULT NULL COMMENT '受访页面',
-  `source_link` varchar(1000) DEFAULT NULL COMMENT '来源链接'
+  `source_link` varchar(1000) DEFAULT NULL COMMENT '来源链接',
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='访客表';
 
 CREATE TABLE `yulogin-ip` (
-  `id` int(10) UNSIGNED NOT NULL COMMENT 'id',
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'id',
   `ip` char(30) DEFAULT NULL COMMENT 'ip地址',
   `froms` char(100) DEFAULT NULL COMMENT '归属地',
   `login-time` datetime NOT NULL COMMENT '登录时间',
   `system` char(60) DEFAULT NULL COMMENT '操作系统',
-  `browser` char(200) DEFAULT NULL COMMENT '浏览器'
+  `browser` char(200) DEFAULT NULL COMMENT '浏览器',
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='历史登录表';
 
 CREATE TABLE `yudb` (
@@ -47,5 +49,3 @@ INSERT INTO `yudb` (`id`, `user`, `password`, `webQQ`, `web_yy`, `authorname`, `
 
 ALTER TABLE `yudb` ADD PRIMARY KEY(`id`);
 ALTER TABLE `zdclose` ADD PRIMARY KEY(`id`);
-ALTER TABLE `yuip` ADD PRIMARY KEY(`id`);
-ALTER TABLE `yulogin-ip` ADD PRIMARY KEY(`id`);

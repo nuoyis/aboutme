@@ -39,7 +39,7 @@ function yurror($errno, $errstr, $errfile, $errline)
 
 //获取浏览器信息类
 function get_broswer(){
-    $sys = $_SERVER['HTTP_USER_AGENT'];
+    $sys = isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '';
     $exp[0] = "未知浏览器";
     $exp[1] = "";
     if (stripos($sys, "Firefox/") > 0) {
@@ -315,31 +315,34 @@ function GetIps(){
       return $realip;  
   }  
     
-  function GetIpFrom($ip = ''){  
-      if(empty($ip)){  
-          $ip = GetIps();  
+  function GetIpFrom($ip = ''){
+      if(empty($ip)){
+          $ip = GetIps();
       }
-      
-      include dirname(__FILE__).'/config.php';
+
+      // 未安装 IP 库或数据库异常时也要返回可用结果，避免上层出现空数组
+      $address = array("未找到该IP地址,请提交给我们完善数据库", $ip);
+
+      // 函数作用域拿不到全局 $yudbconfig，需要显式声明
+      global $yudbconfig;
+      if (!isset($yudbconfig)) {
+          include_once dirname(__FILE__).'/config.php';
+      }
       $yudb = new yuDB();
       $yudb->yudb_host = $yudbconfig['dbhost'];
       $yudb->yudb_user = $yudbconfig['dbuser'];
       $yudb->yudb_password = $yudbconfig['dbpwd'];
       $yudb->yudb_name = $yudbconfig['dbname'];
       $yudb->yudb_charset = 'utf8';
-      $yudb->result = '';
-      $yudb->databease = 'mysql';
-     //SELECT * FROM xwipadress WHERE INET_ATON('{ip}') BETWEEN ipstart AND ipend
-     if($yudb->yudetect()["code"]==200){
-          $res = $yudb->yuquery("xwipadress", "INET_ATON('{$ip}') BETWEEN ipstart AND ipend", "*");
-          if($res["data"]!=false){
-          $address[0] = $res["data"]["ipadress"];
-          $address[1] = $ip;
-          }else{
-          $address[0] = "未找到该IP地址,请提交给我们完善数据库";
-          $address[1] = $ip;
+      $yudb->database = 'mysql';
+
+      // SELECT * FROM xwipadress WHERE INET_ATON('{ip}') BETWEEN ipstart AND ipend
+      if($yudb->yudetect()["code"]==200 && $yudb->tableExists('xwipadress')){
+          $res = $yudb->yuquery("xwipadress", "INET_ATON(" . $yudb->quote($ip) . ") BETWEEN ipstart AND ipend", "*");
+          if(isset($res['data']) && $res['data'] != false){
+              $address[0] = $res["data"]["ipadress"];
+          }
       }
       return $address;
-   }
   }
 ?>

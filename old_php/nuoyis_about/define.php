@@ -57,14 +57,14 @@ $yudb->yudb_user = $yudbconfig['dbuser'];
 $yudb->yudb_password = $yudbconfig['dbpwd'];
 $yudb->yudb_name = $yudbconfig['dbname'];
 $yudb->yudb_charset = 'utf8';
-$yudb->result = '';
-$yudb->databease = 'mysql';
+$yudb->database = 'mysql';
 
 #判断数据库连接
-if($yudb->yudetect()["code"]!="200")
+$yudbStatus = $yudb->yudetect();
+if($yudbStatus["code"]!="200")
 {
   if(yudebug==1)
-  echo $yudb->yudetect()["error"];
+  echo $yudbStatus["error"];
   else
   echo "error:4,惟依涵在连接数据库时出现错误";
   exit;
@@ -77,7 +77,8 @@ include_once dirname(__FILE__).yufunction;
 global $dbh;
 
 #当前url
-$url=$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'];
+$url = (isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost')
+    . (isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/');
 
 #获取ip和来源
 $address = GetIpFrom();
@@ -88,7 +89,7 @@ $ip      = $address[1];
 $os      = get_os();
 $broswer = get_broswer();
 $time = date('Y-m-d H:i:s',time());
-$agent = $_SERVER['HTTP_USER_AGENT'];
+$agent = isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '';
 
 #访问启动
 session_start();

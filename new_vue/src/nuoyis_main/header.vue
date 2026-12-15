@@ -5,16 +5,16 @@
     </div>
     <div class="nuoyis_header_right">
         <span>
-            <a title="播放/暂停音乐" id="Btn"><img src="https://p3.music.126.net/tBTNafgjNnTL1KlZMt7lVA==/18885211718935735.jpg"/></a>
+            <a title="播放/暂停音乐" id="Btn"><img :src="icons.music"/></a>
         </span>
         <span>
-            <a title="bilibili" target="_blank" href="https://space.bilibili.com/476800638"><img src="https://www.bilibili.com/favicon.ico?v=1"/></a>
+            <a title="bilibili" target="_blank" href="https://space.bilibili.com/476800638"><img :src="icons.bilibili"/></a>
         </span>
         <span>
-            <a title="blog" target="_blank" href="https://blog.nuoyis.net/"><img src="https://static.nuoyis.net/private/aboutme/main/images/images.ico"/></a>
+            <a title="blog" target="_blank" href="https://blog.nuoyis.net/"><img :src="icons.blog"/></a>
         </span>
         <span>
-            <a title="联系站长" target="_blank" href="https://www.nuoyis.net"><img src="https://q.qlogo.cn/headimg_dl?dst_uin=914205978&spec=640&img_type=jpg"/></a>
+            <a title="联系站长" target="_blank" href="https://www.nuoyis.net"><img :src="icons.qq"/></a>
       </span>
     </div>
     <!-- 手机版抽屉按钮 -->
@@ -25,10 +25,10 @@
     <div class="drawer-overlay" :class="{ 'drawer-overlay--show': drawerOpen }" @click="drawerOpen = false"></div>
     <!-- 抽屉面板 -->
     <div class="drawer-panel" :class="{ 'drawer-panel--open': drawerOpen }">
-      <a title="播放/暂停音乐" @click="drawerOpen = false"><img src="https://p3.music.126.net/tBTNafgjNnTL1KlZMt7lVA==/18885211718935735.jpg"/><span>播放/暂停音乐</span></a>
-      <a title="bilibili" target="_blank" href="https://space.bilibili.com/476800638" @click="drawerOpen = false"><img src="https://www.bilibili.com/favicon.ico?v=1"/><span>bilibili</span></a>
-      <a title="blog" target="_blank" href="https://blog.nuoyis.net/" @click="drawerOpen = false"><img src="https://static.nuoyis.net/private/aboutme/main/images/images.ico"/><span>blog</span></a>
-      <a title="联系站长" target="_blank" href="https://www.nuoyis.net" @click="drawerOpen = false"><img src="https://q.qlogo.cn/headimg_dl?dst_uin=914205978&spec=640&img_type=jpg"/><span>联系站长</span></a>
+      <a title="播放/暂停音乐" @click="drawerOpen = false"><img :src="icons.music"/><span>播放/暂停音乐</span></a>
+      <a title="bilibili" target="_blank" href="https://space.bilibili.com/476800638" @click="drawerOpen = false"><img :src="icons.bilibili"/><span>bilibili</span></a>
+      <a title="blog" target="_blank" href="https://blog.nuoyis.net/" @click="drawerOpen = false"><img :src="icons.blog"/><span>blog</span></a>
+      <a title="联系站长" target="_blank" href="https://www.nuoyis.net" @click="drawerOpen = false"><img :src="icons.qq"/><span>联系站长</span></a>
     </div>
   </div>
 </template>
@@ -36,6 +36,14 @@
 <script setup>
 import { ref } from "vue";
 const drawerOpen = ref(false);
+// 站点头像/图标全部随项目自托管
+const base = import.meta.env.BASE_URL;
+const icons = {
+  music: `${base}static/images/music.jpg`,
+  bilibili: `${base}static/images/bilibili.ico`,
+  blog: `${base}static/images/blog.ico`,
+  qq: `${base}static/images/qq.jpg`,
+};
 </script>
 
 <style scoped>

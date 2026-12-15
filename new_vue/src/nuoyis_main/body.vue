@@ -1,5 +1,5 @@
 <template>
-  <video-bg :sources="['https://static.nuoyis.net/private/aboutme/main/video/background.mp4']" img="demo/assets/bg.jpg">
+  <video-bg :sources="[videoSrc]" :img="poster">
   </video-bg>
 
   <div class="nuoyis_body">
@@ -58,9 +58,9 @@
 <p>网站运行资金都是从饭钱内慢慢省下来交出来的。站长一生有些贫凡。在此为需要购买服务器的朋友顺便提供帮助</p>
 <h4 id="赞助站点">赞助站点</h4>
 <h2 id="微信支付">微信支付</h2>
-<img data-src="https://images.nuoyis.net/blog/typecho/uploads/2023/06/920151517.png" src="https://images.nuoyis.net/blog/typecho/uploads/2023/06/920151517.png" height="750" width="500">
+<img :data-src="wechatQr" :src="wechatQr" height="750" width="500">
 <h2 id="支付宝支付">支付宝支付</h2>
-<img data-src="https://images.nuoyis.net/blog/typecho/uploads/2023/06/3436481933.jpg" src="https://images.nuoyis.net/blog/typecho/uploads/2023/06/3436481933.jpg" height="750" width="500">
+<img :data-src="alipayQr" :src="alipayQr" height="750" width="500">
 <h2 id="银行汇款">银行汇款</h2>
 <p>卡号:6236 6828 7000 2664 733</p></span>
       </div>
@@ -74,6 +74,12 @@
 <script setup>
 import {ref} from "vue";
 import VideoBg from 'vue-videobg';
+
+const base = import.meta.env.BASE_URL;
+const videoSrc = `${base}static/video/background.mp4`;
+const poster = `${base}static/images/bg.jpg`;
+const wechatQr = `${base}static/images/wechat.png`;
+const alipayQr = `${base}static/images/alipay.jpg`;
 
 const number = ref(0);
 const dataList = [

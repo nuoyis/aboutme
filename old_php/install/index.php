@@ -1,6 +1,9 @@
 <?php 
 //error_reporting(0);
 @header('Content-Type: text/html; charset=UTF-8');
+// 安装时可能要导入 34MB 的 IP 归属地库，放开执行时间与内存限制
+@set_time_limit(0);
+@ini_set('memory_limit', '256M');
 $do= $_GET['do'] ?? '0';
 if(file_exists('install.lock')){
 	$installed=true;
@@ -161,25 +164,26 @@ HTML;
 	<div class="panel-body">
 <?php
 require '../nuoyis_about/yudatabase.php';
-if(defined("SAE_ACCESSKEY") || $_GET['jump']==1){
+if(defined("SAE_ACCESSKEY") || (isset($_GET['jump']) && $_GET['jump']==1)){
 	if(defined("SAE_ACCESSKEY"))include_once '../includes/sae.php';
-	else include_once '../nuoyis_about/config.php';
-	if(!$yudbconfig['dbuser']||!$yudbconfig['dbpwd']||!$yudbconfig['dbname']) {
+	else if (file_exists('../nuoyis_about/config.php')) include_once '../nuoyis_about/config.php';
+	if(empty($yudbconfig['dbuser'])||empty($yudbconfig['dbpwd'])||empty($yudbconfig['dbname'])) {
 		echo '<div class="alert alert-danger">请先填写好数据库并保存后再安装！<hr/><a href="javascript:history.back(-1)"><< 返回上一页</a></div>';
 	} else {
-	    $con=new yuDB($yudbconfig['dbhost'],$yudbconfig['dbuser'],$yudbconfig['dbpwd'],$yudbconfig['dbdbname']);
-		if($con->yudetect()["code"]!="200"){
-			if($con->yudetect()["dberrorcode"]==2002)
+	    $con=new yuDB($yudbconfig['dbhost'],$yudbconfig['dbuser'],$yudbconfig['dbpwd'],$yudbconfig['dbname']);
+		$conState = $con->yudetect();
+		if($conState["code"]!="200"){
+			if($conState["dberrorcode"]==2002)
 				echo '<div class="alert alert-warning">连接数据库失败，数据库地址填写错误！</div>';
-			elseif($con->yudetect()["dberrorcode"]==1045)
+			elseif($conState["dberrorcode"]==1045)
 				echo '<div class="alert alert-warning">连接数据库失败，数据库用户名或密码填写错误！</div>';
-			elseif($con->yudetect()["dberrorcode"]==1049)
+			elseif($conState["dberrorcode"]==1049)
 				echo '<div class="alert alert-warning">连接数据库失败，数据库名不存在！</div>';
 			else
-				echo '<div class="alert alert-warning">连接数据库失败，['.$con->yudetect()["dberrorcode"].']'.$con->yudetect()["error"].'</div>';
+				echo '<div class="alert alert-warning">连接数据库失败，['.$conState["dberrorcode"].']'.$conState["error"].'</div>';
 		}else{
 			echo '<div class="alert alert-success">数据库配置文件保存成功！</div>';
-			if($con->getquery("select * form yuip where 1")["errorcode"]!="00000")
+			if(!$con->tableExists("yuip"))
 				echo '<p align="right"><a class="btn btn-primary btn-block" href="?do=4">创建数据表>></a></p>';
 			else
 				echo '<div class="list-group-item list-group-item-info">系统检测到你已安装过诺依阁的个人介绍系统</div>
@@ -216,25 +220,21 @@ if(defined("SAE_ACCESSKEY") || $_GET['jump']==1){
 );
 ?>";
         $yudb=new yuDB($db_host,$db_user,$db_pwd,$db_name);
-        $yudb->yudb_host = $db_host;
-        $yudb->yudb_user = $db_user;
-        $yudb->yudb_password = $db_pwd;
-        $yudb->yudb_name = $db_name;
         $yudb->yudb_charset = 'utf8';
-        $yudb->result = '';
-        $yudb->databease = 'mysql';
-		if($yudb->yudetect()["code"]!="200"){
-			if($yudb->yudetect()["dberrorcode"]==2002)
+        $yudb->database = 'mysql';
+		$yudbState = $yudb->yudetect();
+		if($yudbState["code"]!="200"){
+			if($yudbState["dberrorcode"]==2002)
 				echo '<div class="alert alert-warning">连接数据库失败，数据库地址填写错误！</div>';
-			elseif($yudb->yudetect()["dberrorcode"]==1045)
+			elseif($yudbState["dberrorcode"]==1045)
 				echo '<div class="alert alert-warning">连接数据库失败，数据库用户名或密码填写错误！</div>';
-			elseif($yudb->yudetect()["dberrorcode"]==1049)
+			elseif($yudbState["dberrorcode"]==1049)
 				echo '<div class="alert alert-warning">连接数据库失败，数据库名不存在！</div>';
 			else
-				echo '<div class="alert alert-warning">连接数据库失败，['.$yudb->yudetect()["dberrorcode"].']'.$yudb->yudetect()["error"].'</div>';
+				echo '<div class="alert alert-warning">连接数据库失败，['.$yudbState["dberrorcode"].']'.$yudbState["error"].'</div>';
 		}elseif(file_put_contents('../nuoyis_about/config.php',$config)){
 			echo '<div class="alert alert-success">数据库配置文件保存成功！</div>';
-			if($yudb->getquery("select * form yuip where 1")["errorcode"]!="00000")
+			if(!$yudb->tableExists("yuip"))
 				echo '<p align="right"><a class="btn btn-primary btn-block" href="?do=4">创建数据表>></a></p>';
 			else
 				echo '<div class="list-group-item list-group-item-info">系统检测到你已安装过诺依阁的个人介绍系统</div>
@@ -264,31 +264,38 @@ if(defined("SAE_ACCESSKEY") || $_GET['jump']==1){
 	<div class="panel-body">
 <?php
 if(defined("SAE_ACCESSKEY"))include_once '../includes/sae.php';
-else include_once '../nuoyis_about/config.php';
-if(!$yudbconfig['dbuser']||!$yudbconfig['dbpwd']||!$yudbconfig['dbname']) {
+else if (file_exists('../nuoyis_about/config.php')) include_once '../nuoyis_about/config.php';
+if(empty($yudbconfig['dbuser'])||empty($yudbconfig['dbpwd'])||empty($yudbconfig['dbname'])) {
 	echo '<div class="alert alert-danger">请先填写好数据库并保存后再安装！<hr/><a href="javascript:history.back(-1)"><< 返回上一页</a></div>';
 } else {
 	require '../nuoyis_about/yudatabase.php';
-	$sql=file_get_contents("install.sql");
-	$sql=explode(';',$sql);
-	$yudb=new yuDB();
-    $yudb->yudb_host = $yudbconfig['dbhost'];
-    $yudb->yudb_user = $yudbconfig['dbuser'];
-    $yudb->yudb_password = $yudbconfig['dbpwd'];
-    $yudb->yudb_name = $yudbconfig['dbname'];
-    $yudb->yudb_charset = 'utf8';
-    $yudb->result = '';
-    $yudb->databease = 'mysql';
-	if ($yudb->yudetect()["code"]!="200") die('err:'.$yudb->yudetect()["error"]);
+	$yudb=new yuDB($yudbconfig['dbhost'],$yudbconfig['dbuser'],$yudbconfig['dbpwd'],$yudbconfig['dbname']);
+	$yudb->yudb_charset = 'utf8';
+	$yudb->database = 'mysql';
+	$yudbState = $yudb->yudetect();
+	if ($yudbState["code"]!="200") die('err:'.$yudbState["error"]);
 	$t=0; $e=0; $error='';
-	for($i=0;$i<count($sql);$i++) {
-		if ($sql[$i]=='')continue;
-		if($yudb->getquery($sql[$i])["errorcode"]=="00000") {
-			++$t;
-		} else {
-			++$e;
-			$error.=$yudb->getquery($sql[$i])["error"].'<br/>';
+	// 按行流式导入：install.sql 建表，xwipadress.sql 是 34MB 的 IP 归属地库
+	foreach (array('install.sql', '../xwipadress.sql') as $sqlFile) {
+		if (!file_exists($sqlFile)) continue;
+		$fh = fopen($sqlFile, 'rb');
+		if ($fh === false) { ++$e; $error .= htmlspecialchars($sqlFile, ENT_QUOTES, 'UTF-8').' 无法读取<br/>'; continue; }
+		$buffer = '';
+		while (($line = fgets($fh)) !== false) {
+			$buffer .= $line;
+			if (substr(rtrim($line), -1) !== ';') continue;
+			$statement = trim($buffer);
+			$buffer = '';
+			if ($statement === '') continue;
+			$res = $yudb->getquery($statement);
+			if ($res["errorcode"]=="00000") {
+				++$t;
+			} else {
+				++$e;
+				$error .= htmlspecialchars($res["error"], ENT_QUOTES, 'UTF-8').'<br/>';
+			}
 		}
+		fclose($fh);
 	}
 }
 if($e==0) {
