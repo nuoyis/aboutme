@@ -15,8 +15,8 @@ if(isset($_COOKIE["nuoaboutme"])&&$_COOKIE["nuoaboutme"]==1){
   <div class="container" style="padding-top:70px;">
     <div class="col-xs-12 col-sm-10 col-lg-8 center-block" style="float: none;">
 <?php
-$webdb = $yudb->yuquery("yudb","id = 1");
-$web = $webdb["data"];
+$web = $db->get("yudb", "*", ["id" => 1]);
+$web = is_array($web) ? $web : array();
 $authorname = $web['authorname'];
 $title2 = $web['title2'];
 $Keywords = $web['Keywords'];

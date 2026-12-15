@@ -4,8 +4,43 @@
 // 安装时可能要导入 34MB 的 IP 归属地库，放开执行时间与内存限制
 @set_time_limit(0);
 @ini_set('memory_limit', '256M');
+
+// Medoo 连接与建表检测的薄封装，安装器与站点共用同一个上游库
+function nuo_medoo(array $cfg) {
+    $lib = __DIR__ . '/../vendor/medoo/Medoo.php';
+    if (!file_exists($lib)) {
+        throw new RuntimeException('缺少 vendor/medoo/Medoo.php，请重新拉取仓库');
+    }
+    require_once $lib;
+    return new \Medoo\Medoo([
+        'type'     => 'mysql',
+        'host'     => $cfg['dbhost'],
+        'database' => $cfg['dbname'],
+        'username' => $cfg['dbuser'],
+        'password' => $cfg['dbpwd'],
+        'charset'  => 'utf8mb4',
+        'error'    => PDO::ERRMODE_EXCEPTION,
+    ]);
+}
+
+function nuo_table_exists($db, $table) {
+    try {
+        $stmt = $db->query('SHOW TABLES LIKE ' . $db->quote($table));
+        return $stmt && $stmt->fetch(PDO::FETCH_NUM) !== false;
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+function nuo_db_error(Throwable $e) {
+    $driverCode = ($e instanceof PDOException && isset($e->errorInfo[1]))
+        ? $e->errorInfo[1]
+        : $e->getCode();
+    return ['code' => '101', 'dberrorcode' => $driverCode, 'error' => $e->getMessage()];
+}
+
 $do= $_GET['do'] ?? '0';
-if(file_exists('install.lock')){
+if(file_exists(__DIR__ . '/install.lock')){
 	$installed=true;
 	$do='0';
 }else{
@@ -163,15 +198,18 @@ HTML;
 </div>
 	<div class="panel-body">
 <?php
-require '../nuoyis_about/yudatabase.php';
 if(defined("SAE_ACCESSKEY") || (isset($_GET['jump']) && $_GET['jump']==1)){
-	if(defined("SAE_ACCESSKEY"))include_once '../includes/sae.php';
-	else if (file_exists('../nuoyis_about/config.php')) include_once '../nuoyis_about/config.php';
+	if(defined("SAE_ACCESSKEY"))include_once __DIR__ . '/../includes/sae.php';
+	else if (file_exists(__DIR__ . '/../nuoyis_about/config.php')) include_once __DIR__ . '/../nuoyis_about/config.php';
 	if(empty($yudbconfig['dbuser'])||empty($yudbconfig['dbpwd'])||empty($yudbconfig['dbname'])) {
 		echo '<div class="alert alert-danger">请先填写好数据库并保存后再安装！<hr/><a href="javascript:history.back(-1)"><< 返回上一页</a></div>';
 	} else {
-	    $con=new yuDB($yudbconfig['dbhost'],$yudbconfig['dbuser'],$yudbconfig['dbpwd'],$yudbconfig['dbname']);
-		$conState = $con->yudetect();
+		try {
+			$con = nuo_medoo($yudbconfig);
+			$conState = ['code' => '200'];
+		} catch (Throwable $e) {
+			$conState = nuo_db_error($e);
+		}
 		if($conState["code"]!="200"){
 			if($conState["dberrorcode"]==2002)
 				echo '<div class="alert alert-warning">连接数据库失败，数据库地址填写错误！</div>';
@@ -183,7 +221,7 @@ if(defined("SAE_ACCESSKEY") || (isset($_GET['jump']) && $_GET['jump']==1)){
 				echo '<div class="alert alert-warning">连接数据库失败，['.$conState["dberrorcode"].']'.$conState["error"].'</div>';
 		}else{
 			echo '<div class="alert alert-success">数据库配置文件保存成功！</div>';
-			if(!$con->tableExists("yuip"))
+			if(!nuo_table_exists($con, "yuip"))
 				echo '<p align="right"><a class="btn btn-primary btn-block" href="?do=4">创建数据表>></a></p>';
 			else
 				echo '<div class="list-group-item list-group-item-info">系统检测到你已安装过诺依阁的个人介绍系统</div>
@@ -219,10 +257,17 @@ if(defined("SAE_ACCESSKEY") || (isset($_GET['jump']) && $_GET['jump']==1)){
     'dbname' => '{$db_name}'    #数据库名
 );
 ?>";
-        $yudb=new yuDB($db_host,$db_user,$db_pwd,$db_name);
-        $yudb->yudb_charset = 'utf8';
-        $yudb->database = 'mysql';
-		$yudbState = $yudb->yudetect();
+        try {
+            $yudb = nuo_medoo([
+                'dbhost' => $db_host,
+                'dbuser' => $db_user,
+                'dbpwd'  => $db_pwd,
+                'dbname' => $db_name,
+            ]);
+            $yudbState = ['code' => '200'];
+        } catch (Throwable $e) {
+            $yudbState = nuo_db_error($e);
+        }
 		if($yudbState["code"]!="200"){
 			if($yudbState["dberrorcode"]==2002)
 				echo '<div class="alert alert-warning">连接数据库失败，数据库地址填写错误！</div>';
@@ -232,9 +277,9 @@ if(defined("SAE_ACCESSKEY") || (isset($_GET['jump']) && $_GET['jump']==1)){
 				echo '<div class="alert alert-warning">连接数据库失败，数据库名不存在！</div>';
 			else
 				echo '<div class="alert alert-warning">连接数据库失败，['.$yudbState["dberrorcode"].']'.$yudbState["error"].'</div>';
-		}elseif(file_put_contents('../nuoyis_about/config.php',$config)){
+		}elseif(file_put_contents(__DIR__ . '/../nuoyis_about/config.php',$config)){
 			echo '<div class="alert alert-success">数据库配置文件保存成功！</div>';
-			if(!$yudb->tableExists("yuip"))
+			if(!nuo_table_exists($yudb, "yuip"))
 				echo '<p align="right"><a class="btn btn-primary btn-block" href="?do=4">创建数据表>></a></p>';
 			else
 				echo '<div class="list-group-item list-group-item-info">系统检测到你已安装过诺依阁的个人介绍系统</div>
@@ -263,20 +308,19 @@ if(defined("SAE_ACCESSKEY") || (isset($_GET['jump']) && $_GET['jump']==1)){
 </div>
 	<div class="panel-body">
 <?php
-if(defined("SAE_ACCESSKEY"))include_once '../includes/sae.php';
-else if (file_exists('../nuoyis_about/config.php')) include_once '../nuoyis_about/config.php';
+if(defined("SAE_ACCESSKEY"))include_once __DIR__ . '/../includes/sae.php';
+else if (file_exists(__DIR__ . '/../nuoyis_about/config.php')) include_once __DIR__ . '/../nuoyis_about/config.php';
 if(empty($yudbconfig['dbuser'])||empty($yudbconfig['dbpwd'])||empty($yudbconfig['dbname'])) {
 	echo '<div class="alert alert-danger">请先填写好数据库并保存后再安装！<hr/><a href="javascript:history.back(-1)"><< 返回上一页</a></div>';
 } else {
-	require '../nuoyis_about/yudatabase.php';
-	$yudb=new yuDB($yudbconfig['dbhost'],$yudbconfig['dbuser'],$yudbconfig['dbpwd'],$yudbconfig['dbname']);
-	$yudb->yudb_charset = 'utf8';
-	$yudb->database = 'mysql';
-	$yudbState = $yudb->yudetect();
-	if ($yudbState["code"]!="200") die('err:'.$yudbState["error"]);
+	try {
+		$yudb = nuo_medoo($yudbconfig);
+	} catch (Throwable $ex) {
+		die('err:'.$ex->getMessage());
+	}
 	$t=0; $e=0; $error='';
 	// 按行流式导入：install.sql 建表，xwipadress.sql 是 34MB 的 IP 归属地库
-	foreach (array('install.sql', '../xwipadress.sql') as $sqlFile) {
+	foreach (array(__DIR__ . '/install.sql', __DIR__ . '/../xwipadress.sql') as $sqlFile) {
 		if (!file_exists($sqlFile)) continue;
 		$fh = fopen($sqlFile, 'rb');
 		if ($fh === false) { ++$e; $error .= htmlspecialchars($sqlFile, ENT_QUOTES, 'UTF-8').' 无法读取<br/>'; continue; }
@@ -287,12 +331,12 @@ if(empty($yudbconfig['dbuser'])||empty($yudbconfig['dbpwd'])||empty($yudbconfig[
 			$statement = trim($buffer);
 			$buffer = '';
 			if ($statement === '') continue;
-			$res = $yudb->getquery($statement);
-			if ($res["errorcode"]=="00000") {
+			try {
+				$yudb->query($statement);
 				++$t;
-			} else {
+			} catch (Throwable $ex) {
 				++$e;
-				$error .= htmlspecialchars($res["error"], ENT_QUOTES, 'UTF-8').'<br/>';
+				$error .= htmlspecialchars($ex->getMessage(), ENT_QUOTES, 'UTF-8').'<br/>';
 			}
 		}
 		fclose($fh);
@@ -319,7 +363,7 @@ if($e==0) {
 </div>
 	<div class="panel-body">
 <?php
-	@file_put_contents("install.lock",'安装锁');
+	@file_put_contents(__DIR__ . '/install.lock','安装锁');
 	echo '<div class="alert alert-info"><font color="green">安装完成！管理账号和密码是:admin/123456丨官方群:593864053</font><br/><br/><a href="../">>>网站首页</a>｜<a href="../admin/">>>后台管理</a><hr/>更多设置选项请登录后台管理进行修改。<br/><br/><font color="#FF0033">如果你的空间不支持本地文件读写，请自行在install/ 目录建立 install.lock 文件！</font></div>';
 ?>
 	</div>
@@ -337,7 +381,7 @@ if($e==0) {
 </div>
 	<div class="panel-body">
 <?php
-	@file_put_contents("install.lock",'安装锁');
+	@file_put_contents(__DIR__ . '/install.lock','安装锁');
 	echo '<div class="alert alert-info"><font color="green">安装完成！密码:123456丨作者网站:<a href="https://xuvce.com"></a></font><br/><br/><a href="../">>>网站首页</a>｜<a href="../admin/">>>后台管理</a><hr/>更多设置选项请登录后台管理进行修改。<br/><br/><font color="#FF0033">如果你的空间不支持本地文件读写，请自行在install/ 目录建立 install.lock 文件！</font></div>';
 ?>
 	</div>

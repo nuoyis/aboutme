@@ -323,25 +323,47 @@ function GetIps(){
       // 未安装 IP 库或数据库异常时也要返回可用结果，避免上层出现空数组
       $address = array("未找到该IP地址,请提交给我们完善数据库", $ip);
 
-      // 函数作用域拿不到全局 $yudbconfig，需要显式声明
-      global $yudbconfig;
-      if (!isset($yudbconfig)) {
-          include_once dirname(__FILE__).'/config.php';
-      }
-      $yudb = new yuDB();
-      $yudb->yudb_host = $yudbconfig['dbhost'];
-      $yudb->yudb_user = $yudbconfig['dbuser'];
-      $yudb->yudb_password = $yudbconfig['dbpwd'];
-      $yudb->yudb_name = $yudbconfig['dbname'];
-      $yudb->yudb_charset = 'utf8';
-      $yudb->database = 'mysql';
+      global $db, $yudbconfig;
 
-      // SELECT * FROM xwipadress WHERE INET_ATON('{ip}') BETWEEN ipstart AND ipend
-      if($yudb->yudetect()["code"]==200 && $yudb->tableExists('xwipadress')){
-          $res = $yudb->yuquery("xwipadress", "INET_ATON(" . $yudb->quote($ip) . ") BETWEEN ipstart AND ipend", "*");
-          if(isset($res['data']) && $res['data'] != false){
-              $address[0] = $res["data"]["ipadress"];
+      // 正常情况下 define.php 已经建立好 Medoo 连接；这里只做兜底
+      if (!($db instanceof \Medoo\Medoo)) {
+          if (!isset($yudbconfig)) {
+              include_once dirname(__FILE__).'/config.php';
           }
+          require_once dirname(__FILE__).'/../vendor/medoo/Medoo.php';
+          try {
+              $db = new \Medoo\Medoo([
+                  'type'     => 'mysql',
+                  'host'     => $yudbconfig['dbhost'],
+                  'database' => $yudbconfig['dbname'],
+                  'username' => $yudbconfig['dbuser'],
+                  'password' => $yudbconfig['dbpwd'],
+                  'charset'  => 'utf8mb4',
+                  'error'    => PDO::ERRMODE_EXCEPTION,
+              ]);
+          } catch (Throwable $e) {
+              return $address;
+          }
+      }
+
+      try {
+          // 先确认 IP 库是否导入，避免每次请求都抛异常
+          $check = $db->query('SHOW TABLES LIKE ' . $db->quote('xwipadress'));
+          if (!$check || $check->fetch(PDO::FETCH_NUM) === false) {
+              return $address;
+          }
+
+          // SELECT * FROM xwipadress WHERE INET_ATON(:ip) BETWEEN ipstart AND ipend
+          $stmt = $db->query(
+              'SELECT * FROM xwipadress WHERE INET_ATON(:ip) BETWEEN ipstart AND ipend LIMIT 1',
+              [':ip' => $ip]
+          );
+          $row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
+          if (is_array($row) && isset($row['ipadress'])) {
+              $address[0] = $row['ipadress'];
+          }
+      } catch (Throwable $e) {
+          // IP 库缺失或查询失败时保持默认文案
       }
       return $address;
   }

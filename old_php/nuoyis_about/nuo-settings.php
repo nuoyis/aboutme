@@ -10,15 +10,17 @@ if(empty($_SERVER['HTTP_REFERER'])){
 }
 
 #限制ip访问次数
-//select count(id) as num FROM yuip where ip ="."'".$ip."'"." AND add_time>="."'".date('Y-m-d H:00:00',time())."'
-$script = $yudb->yuquery(
-    "yuip",
-    "ip = " . $yudb->quote($ip) . " AND add_time >= " . $yudb->quote(date('Y-m-d H:00:00', time())),
-    "count(id) as num"
-);
-if($script["code"]==200 && !empty($script["data"]) && $script["data"]["num"]>50){
-    echo "你已被小惟安全防火墙拦截，请稍后再试";
-    exit;
+try {
+    $hitCount = $db->count("yuip", [
+        "ip" => $ip,
+        "add_time[>=]" => date('Y-m-d H:00:00', time()),
+    ]);
+    if($hitCount > 50){
+        echo "你已被小惟安全防火墙拦截，请稍后再试";
+        exit;
+    }
+} catch (Throwable $e) {
+    // 统计失败不阻断页面
 }
 
 //INSERT INTO yuip (ip,froms,add_time,system,browser,pageview,source_link) VALUES (...)
@@ -31,21 +33,25 @@ $ipInfo = array(
     'pageview'    => $url,
     'source_link' => $source_link,
 );
-$yudb->yuinsert("yuip", $ipInfo);
+try {
+    $db->insert("yuip", $ipInfo);
+} catch (Throwable $e) {
+    // 访客记录失败不阻断页面（例如字段超长）
+}
 
 #站点维护检测，不维护则返回站点数据
 #SELECT * FROM `zdclose` WHERE `id` = 1
-$put = $yudb->yuquery("zdclose","id = 1");
-if($put["code"]==200 && !empty($put["data"]))
+$put = $db->get("zdclose", "*", ["id" => 1]);
+if(is_array($put))
 {
-#SELECT * FROM `yusql` WHERE `id` = 1
-$webdb = $yudb->yuquery("yudb","id = 1");
-$web = (isset($webdb["data"]) && $webdb["data"] != false) ? $webdb["data"] : array();
+#SELECT * FROM `yudb` WHERE `id` = 1
+$web = $db->get("yudb", "*", ["id" => 1]);
+$web = is_array($web) ? $web : array();
 $authorname = isset($web['authorname']) ? $web['authorname'] : '';
 $title2 = isset($web['title2']) ? $web['title2'] : '';
 $Keywords = isset($web['Keywords']) ? $web['Keywords'] : '';
 $description = isset($web['description']) ? $web['description'] : '';
-if($put["data"]["close"] == 1){
+if(isset($put['close']) && $put['close'] == 1){
 include_once dirname(__FILE__).'/nuo-weihu.php';
 exit;
 }

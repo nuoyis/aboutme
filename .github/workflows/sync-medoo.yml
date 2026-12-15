@@ -1,0 +1,109 @@
+name: Sync Medoo upstream
+
+on:
+  schedule:
+    # 每周一 UTC 04:00（北京时间 12:00）检查一次上游
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-medoo
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Show PHP version
+        run: php -v
+
+      - name: Resolve latest upstream release
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api repos/catfan/Medoo/releases/latest --jq .tag_name 2>/dev/null || true)
+          if [ -z "$tag" ]; then
+            tag=$(git ls-remote --tags --refs https://github.com/catfan/Medoo.git \
+              | awk -F/ '{print $NF}' \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -V | tail -n1)
+          fi
+          if [ -z "$tag" ]; then
+            echo "::error::无法解析 Medoo 上游版本"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "upstream tag: $tag"
+
+      - name: Download upstream files
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/catfan/Medoo/${{ steps.upstream.outputs.tag }}"
+          mkdir -p /tmp/medoo
+          curl -fsSL --retry 3 "$base/src/Medoo.php" -o /tmp/medoo/Medoo.php
+          curl -fsSL --retry 3 "$base/LICENSE.md" -o /tmp/medoo/LICENSE.md
+          php -l /tmp/medoo/Medoo.php
+
+      - name: Update vendored copy
+        id: update
+        run: |
+          set -euo pipefail
+          dest="old_php/vendor/medoo"
+          if cmp -s /tmp/medoo/Medoo.php "$dest/Medoo.php"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Medoo.php 无变化，跳过提交"
+            exit 0
+          fi
+          current=$(cat "$dest/VERSION" 2>/dev/null || true)
+          tag="${{ steps.upstream.outputs.tag }}"
+          if [ -n "$current" ] && [ "$(printf '%s\n%s\n' "$current" "$tag" | sort -V | tail -n1)" != "$tag" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::上游版本 $tag 不高于已内置的 $current，跳过降级"
+            exit 0
+          fi
+          cp /tmp/medoo/Medoo.php "$dest/Medoo.php"
+          cp /tmp/medoo/LICENSE.md "$dest/LICENSE.md"
+          echo "$tag" > "$dest/VERSION"
+          sha=$(sha256sum "$dest/Medoo.php" | awk '{print $1}')
+          {
+            echo "# Medoo 上游信息"
+            echo
+            echo "- 上游仓库：<https://github.com/catfan/Medoo>"
+            echo "- 当前版本：\`$tag\`"
+            echo "- 本地文件：\`Medoo.php\`（来自上游 \`src/Medoo.php\`）"
+            echo "- 许可证：MIT，见 \`LICENSE.md\`"
+            echo "- SHA-256：\`$sha\`"
+            echo "- 最近同步：$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "- 同步方式：\`.github/workflows/sync-medoo.yml\`（每周一 UTC 04:00 自动检查，也可手动触发）"
+            echo
+            echo "> 不要手工修改 \`Medoo.php\`。需要升级时运行流水线，或手动触发 workflow。"
+          } > "$dest/UPSTREAM.md"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Commit and push
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add old_php/vendor/medoo
+          git commit -m "chore: sync Medoo ${{ steps.update.outputs.tag }}"
+          git push
+
+      - name: Verify vendored file and app syntax
+        run: |
+          set -euo pipefail
+          php -l old_php/vendor/medoo/Medoo.php
+          find old_php -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+          grep -q 'namespace Medoo;' old_php/vendor/medoo/Medoo.php

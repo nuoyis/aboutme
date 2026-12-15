@@ -11,8 +11,7 @@ if(isset($_COOKIE["nuoaboutme"])&&$_COOKIE["nuoaboutme"]==1){
 }else {
     exit("<script language='javascript'>window.location.href='../login/login.php';</script>");
 }
-var_dump($yudb->getquery("select VERSION()"));
-$mysqlversion=$yudb->getquery("select VERSION()");
+$mysqlversion = $db->query("SELECT VERSION()")->fetchColumn();
 $date=date("Y/m/d");
 ?>
   <div class="container" style="padding-top:70px;">

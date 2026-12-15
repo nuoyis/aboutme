@@ -14,7 +14,7 @@ const yuframe = 'lovechina';
 #定义文件路径
 const installlock = '/../install/install.lock';
 const dbconfig = '/config.php';
-const database = '/yudatabase.php';
+const vendor_medoo = '/../vendor/medoo/Medoo.php';
 const yufunction = '/function.php';
 
 #防CC攻击开关(1为session模式)
@@ -23,14 +23,19 @@ const CC_Defender = 1;
 #报错提示框
 const yudebug = '0';
 
-#数据库调用
-include dirname(__FILE__).database;
+#数据库调用（Medoo 负责连接、转义与 CRUD，上游由流水线同步）
+if(!file_exists(dirname(__FILE__).vendor_medoo)){
+    header('Content-type:text/html;charset=utf-8');
+    echo 'error:5,缺少 vendor/medoo/Medoo.php，请重新拉取仓库';
+    exit();
+}
+require_once dirname(__FILE__).vendor_medoo;
 if(file_exists(dirname(__FILE__).dbconfig)){
     
 #数据库文件
 include_once dirname(__FILE__).dbconfig;
 
-if(!$yudbconfig['dbuser'] || !$yudbconfig['dbpwd'] || !$yudbconfig['dbname']){
+if(empty($yudbconfig['dbuser']) || empty($yudbconfig['dbpwd']) || empty($yudbconfig['dbname'])){
 
 header('Content-type:text/html;charset=utf-8');
 echo 'error:1,你还没安装!<a href="install/">点此安装</a>';
@@ -51,30 +56,27 @@ echo 'error:3,你还没安装!<a href="install/">点此安装</a>';
 exit();
 }
 
-$yudb = new yuDB();
-$yudb->yudb_host = $yudbconfig['dbhost'];
-$yudb->yudb_user = $yudbconfig['dbuser'];
-$yudb->yudb_password = $yudbconfig['dbpwd'];
-$yudb->yudb_name = $yudbconfig['dbname'];
-$yudb->yudb_charset = 'utf8';
-$yudb->database = 'mysql';
-
 #判断数据库连接
-$yudbStatus = $yudb->yudetect();
-if($yudbStatus["code"]!="200")
-{
-  if(yudebug==1)
-  echo $yudbStatus["error"];
-  else
-  echo "error:4,惟依涵在连接数据库时出现错误";
-  exit;
+try {
+    $db = new \Medoo\Medoo([
+        'type'     => 'mysql',
+        'host'     => $yudbconfig['dbhost'],
+        'database' => $yudbconfig['dbname'],
+        'username' => $yudbconfig['dbuser'],
+        'password' => $yudbconfig['dbpwd'],
+        'charset'  => 'utf8mb4',
+        'error'    => PDO::ERRMODE_EXCEPTION,
+    ]);
+} catch (Throwable $e) {
+    if(yudebug==1)
+        echo $e->getMessage();
+    else
+        echo "error:4,惟依涵在连接数据库时出现错误";
+    exit;
 }
 
 #函数调用
 include_once dirname(__FILE__).yufunction;
-
-#IP获取定义
-global $dbh;
 
 #当前url
 $url = (isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost')
